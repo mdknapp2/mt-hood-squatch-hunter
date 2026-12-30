@@ -866,67 +866,79 @@ def build_trillium_lake():
 
 
 def build_timberline_lodge():
-    """Location 2: TIMBERLINE LODGE (Crisp Alpine Day) — all zones strictly even-aligned!"""
+    """Location 2: TIMBERLINE LODGE (Crisp Alpine Day) — unobstructed Mt. Hood + seamless lodge!"""
     sc = SceneBuilder(fill_color=0)
     sc.set_pal_rect(0, 0, 32, 20, 0)
-    stamp_cloud(sc, 2, 1, 4)
-    stamp_cloud(sc, 26, 2, 4)
+    stamp_cloud(sc, 2, 2, 4)
+    stamp_cloud(sc, 10, 4, 3)
 
-    # Massive close-up snowy Mt. Hood summit (rows 1..12)
-    stamp_mt_hood(sc, 16, 1, 12, pal=0, snow_rows=7)
+    # Full unobstructed snow-capped Mt. Hood towering on center-right (rows 1..11, cols 12..31)!
+    stamp_mt_hood(sc, 22, 1, 11, pal=0, snow_rows=7)
 
-    # Snowy alpine slope across rows 12..19 (Pal 0)
+    # Sparkling snowy alpine ski slope sweeping across rows 12..19 (Pal 0)
     SNOW_A = ["33333333","33333333","33223333","33333333","33333333","33333223","33333333","33333333"]
     SNOW_B = ["33333333","33333223","33333333","33333333","33223333","33333333","33333333","22233333"]
-    for ty in range(13, 20):
+    for ty in range(12, 20):
         for tx in range(32):
             sc.stamp_tile_art(tx, ty, SNOW_A if ((tx + ty) & 1) == 0 else SNOW_B)
 
-    # Historic TIMBERLINE LODGE: cols 6..21 (even!), rows 10..17 (even!) -> Pal 2!
-    sc.set_pal_rect(6, 10, 22, 18, 2)
-    # Clear upper-left/right sky behind the steep A-frame roof so lodge silhouette pops cleanly!
-    SKY_EMPTY = ["00000000"] * 8
-    for ty in range(10, 14):
-        for tx in range(6, 22):
-            sc.stamp_tile_art(tx, ty, SKY_EMPTY, {'0': 0})
-    CHIMNEY  = ["12212221","12212221","11111111","12221221","12221221","11111111","12212221","11111111"]
-    ROOF_L   = ["......33",".....322","....3221","...32212","..322122",".3221221","32212212","22122122"]
-    ROOF_R   = ["33......","223.....","1223....","21223...","221223..","1221223.","21221223","22122122"]
-    ROOF_M   = ["11111111","22222222","22222222","11111111","22222222","22222222","11111111","22222222"]
-    EAVE     = ["11111111","33333333","33333333","11111111","22222222","22222222","22222222","22222222"]
-    WALL_WIN = ["22222222","21111112","21331332","21331332","21111112","21331332","21111112","22222222"]
-    WALL_SOL = ["22222222","22222222","11111111","22222222","22222222","11111111","22222222","22222222"]
-    DOOR_L   = ["22211111","22113333","21133333","21133331","21133331","21133331","21133331","21133331"]
-    DOOR_R   = ["11111222","33331122","33333112","13333112","13333112","13333112","13333112","13333112"]
+    # Historic TIMBERLINE LODGE nestled on left-center!
+    # Upper chimney & A-frame peak: cols 6..11, rows 10..11 (100% in clear blue sky left of Mt. Hood!)
+    # Lower lodge roof & timber wings: cols 4..15, rows 12..17 (strictly even 16x16 attribute blocks!)
+    sc.set_pal_rect(6, 10, 12, 12, 2)
+    sc.set_pal_rect(4, 12, 16, 18, 2)
 
-    sc.stamp_tile_art(13, 10, CHIMNEY)
-    sc.stamp_tile_art(14, 10, CHIMNEY)
-    for r in range(3):
-        ty = 11 + r
-        lx = 12 - r
-        rx = 15 + r
-        sc.stamp_tile_art(lx, ty, ROOF_L)
-        sc.stamp_tile_art(rx, ty, ROOF_R)
-        for tx in range(lx + 1, rx):
-            sc.stamp_tile_art(tx, ty, ROOF_M)
-    for tx in range(6, 22):
+    CHIMNEY   = ["12212221","12212221","11111111","12221221","12221221","11111111","12212221","11111111"]
+    ROOF_L    = ["00000033","00000322","00003221","00032212","00322122","03221221","32212212","22122122"]
+    ROOF_R    = ["33000000","22300000","12230000","21223000","22122300","12212230","21221223","22122122"]
+    ROOF_M    = ["11111111","22222222","22222222","11111111","22222222","22222222","11111111","22222222"]
+    WING_TOP  = ["00000000","00000000","11111111","33333333","22222222","22222222","11111111","22222222"]
+    WING_L    = ["00000000","00000000","00111111","01333333","12222222","12222222","11111111","22222222"]
+    WING_R    = ["00000000","00000000","11111100","33333310","22222221","22222221","11111111","22222222"]
+    EAVE      = ["11111111","33333333","33333333","11111111","22222222","22222222","22222222","22222222"]
+    WALL_WIN  = ["22222222","21111112","21331332","21331332","21111112","21331332","21111112","22222222"]
+    WALL_SOL  = ["22222222","22222222","11111111","22222222","22222222","11111111","22222222","22222222"]
+    DOOR_L    = ["22211111","22113333","21133333","21133331","21133331","21133331","21133331","21133331"]
+    DOOR_R    = ["11111222","33331122","33333112","13333112","13333112","13333112","13333112","13333112"]
+
+    # Row 10: Stone central chimney (cols 8..9) rising cleanly into blue sky!
+    sc.stamp_tile_art(8, 10, CHIMNEY)
+    sc.stamp_tile_art(9, 10, CHIMNEY)
+    # Row 11: Steep hexagonal A-frame upper roof (cols 7..10) against blue sky!
+    sc.stamp_tile_art(7, 11, ROOF_L)
+    sc.stamp_tile_art(8, 11, ROOF_M)
+    sc.stamp_tile_art(9, 11, ROOF_M)
+    sc.stamp_tile_art(10, 11, ROOF_R)
+    # Row 12: Central roof widens (cols 6..11) + full timber wing roofs (cols 4..5 & 12..15)!
+    sc.stamp_tile_art(4, 12, WING_L)
+    sc.stamp_tile_art(5, 12, WING_TOP)
+    sc.stamp_tile_art(6, 12, ROOF_L)
+    for tx in range(7, 11):
+        sc.stamp_tile_art(tx, 12, ROOF_M)
+    sc.stamp_tile_art(11, 12, ROOF_R)
+    for tx in range(12, 15):
+        sc.stamp_tile_art(tx, 12, WING_TOP)
+    sc.stamp_tile_art(15, 12, WING_R)
+    # Row 13: Full timber roof across cols 4..15
+    for tx in range(4, 16):
+        sc.stamp_tile_art(tx, 13, ROOF_M)
+    # Rows 14..17: Lodge eaves, warm glowing amber windows & grand arched stone entrance!
+    for tx in range(4, 16):
         sc.stamp_tile_art(tx, 14, EAVE)
-        sc.stamp_tile_art(tx, 15, WALL_WIN if (tx % 2 == 1) else WALL_SOL)
-        sc.stamp_tile_art(tx, 16, WALL_WIN if (tx in (7, 9, 18, 20)) else WALL_SOL)
+        sc.stamp_tile_art(tx, 15, WALL_WIN if (tx in (5, 7, 9, 10, 12, 14)) else WALL_SOL)
+        sc.stamp_tile_art(tx, 16, WALL_WIN if (tx in (5, 14)) else WALL_SOL)
         sc.stamp_tile_art(tx, 17, WALL_SOL)
-    sc.stamp_tile_art(13, 16, DOOR_L)
-    sc.stamp_tile_art(14, 16, DOOR_R)
-    sc.stamp_tile_art(13, 17, DOOR_L)
-    sc.stamp_tile_art(14, 17, DOOR_R)
+    sc.stamp_tile_art(9, 16, DOOR_L)
+    sc.stamp_tile_art(10, 16, DOOR_R)
+    sc.stamp_tile_art(9, 17, DOOR_L)
+    sc.stamp_tile_art(10, 17, DOOR_R)
 
-    # Snow-dusted alpine evergreens flanking lodge (Pal 1, even cols!)
+    # Snow-dusted alpine evergreens framing both edges (Pal 1, even cols & rows!)
     stamp_tall_pine(sc, 0, 10, 10, pal=1)
     stamp_tall_pine(sc, 2, 12, 8, pal=1)
-    stamp_tall_pine(sc, 4, 14, 6, pal=1)
-    stamp_tall_pine(sc, 24, 12, 8, pal=1)
-    stamp_tall_pine(sc, 26, 10, 10, pal=1)
+    stamp_tall_pine(sc, 26, 12, 8, pal=1)
     stamp_tall_pine(sc, 28, 12, 8, pal=1)
-    stamp_tall_pine(sc, 30, 10, 10, pal=1)
+    stamp_tall_pine(sc, 30, 12, 8, pal=1)
 
     # Foreground snowdrifts (rows 20..23, Pal 0) + snowy alpine pine corners (Pal 1)
     stamp_foreground_bushes(sc, 20, pal=0)

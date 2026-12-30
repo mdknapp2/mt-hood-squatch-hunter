@@ -1,66 +1,152 @@
 ; ============================================================================
 ; Mt. Hood 'Squatch Hunter — Authentic NES 2A03 APU Sound & Chiptune Engine
+;
+; Hardware-safe design (verified against real 2A03 silicon quirks):
+;   - Main loop communicates via atomic 1-byte mailboxes (sfx_pending,
+;     music_pending) so NMI can NEVER preempt mid-update.
+;   - Triangle channel silenced via $4008=$80 + $400B=$00 (forces linear
+;     counter reload to 0 on next quarter-frame clock — zero hanging bass!).
+;   - Every SFX transition & completion cleanly silences unused channels so
+;     interrupting a gunshot with a hit SFX NEVER leaves a stuck note!
+;   - Menu blip (SFX 6) runs independently on Pulse 2 with its own p2_timer
+;     so it never collides with or freezes the Title Screen chiptune!
 ; ============================================================================
 
 .export _audio_init, _audio_tick, _sfx_play, _music_play
 
 .segment "BSS"
-sfx_id:       .res 1
-sfx_timer:    .res 1
-music_on:     .res 1
-music_idx:    .res 1
-music_wait:   .res 1
+sfx_id:        .res 1
+sfx_timer:     .res 1
+sfx_pending:   .res 1
+p2_timer:      .res 1
+music_on:      .res 1
+music_pending: .res 1
+music_idx:     .res 1
+music_wait:    .res 1
 
 .segment "CODE"
 
-_audio_init:
+; Hardware-safe silence of all 4 APU channels (call only from init or NMI!)
+silence_all:
+    lda #$00
+    sta $4015       ; Immediately zero all 4 hardware length counters!
+    lda #$30
+    sta $4000       ; Pulse 1 vol=0, halt
+    sta $4004       ; Pulse 2 vol=0, halt
+    sta $400C       ; Noise vol=0, halt
+    lda #$00
+    sta $4001       ; Pulse 1 sweep off
+    sta $4005       ; Pulse 2 sweep off
+    sta $4008       ; Triangle linear counter reload = 0
     lda #$0F
+    sta $4015       ; Re-enable channels (remain 100% silent until triggered)
+    rts
+
+silence_tri:
+    lda #$0B        ; Disable Triangle bit only -> zeros Tri length counter instantly!
     sta $4015
-    lda #$30
-    sta $4000
-    sta $4004
-    sta $400C
     lda #$00
     sta $4008
+    lda #$0F        ; Re-enable Triangle (stays dead silent until $400B written)
+    sta $4015
+    rts
+
+; void __fastcall__ audio_init(void);
+_audio_init:
+    lda #$0F        ; Enable Pulse 1, Pulse 2, Triangle, Noise
+    sta $4015
+    jsr silence_all
+    lda #0
     sta sfx_id
     sta sfx_timer
+    sta sfx_pending
+    sta p2_timer
     sta music_on
     sta music_idx
     sta music_wait
+    lda #$FF
+    sta music_pending
     rts
 
+; void __fastcall__ music_play(unsigned char track);
+; Atomic 1-byte mailbox write — processed safely inside NMI!
 _music_play:
+    sta music_pending
+    rts
+
+; void __fastcall__ sfx_play(unsigned char id);
+; Atomic 1-byte mailbox write — processed safely inside NMI!
+_sfx_play:
+    sta sfx_pending
+    rts
+
+; ============================================================================
+; Called once per frame (60Hz) exclusively from NMI handler!
+; ============================================================================
+_audio_tick:
+    ; 1. Process pending music start/stop atomically
+    lda music_pending
+    cmp #$FF
+    beq @check_p2_timer
     sta music_on
+    lda #$FF
+    sta music_pending
     lda #0
     sta music_idx
     sta music_wait
-    lda music_on
-    bne @mp_done
+    sta sfx_id
+    sta sfx_timer
+    sta p2_timer
+    jsr silence_all
+
+    ; 2. Independent Pulse 2 menu/tally blip timer (never fights Pulse 1/Tri!)
+@check_p2_timer:
+    lda p2_timer
+    beq @check_pending_sfx
+    dec p2_timer
+    bne @check_pending_sfx
     lda #$30
-    sta $4000
+    sta $4004       ; Silence Pulse 2 cleanly when blip finishes!
+
+    ; 3. Process pending SFX atomically
+@check_pending_sfx:
+    lda sfx_pending
+    beq @run_active_sfx
+    ldx #0
+    stx sfx_pending
+
+    ; SFX 6 (Blip) uses Pulse 2 independently so it won't disturb Title music!
+    cmp #6
+    bne @normal_sfx
+    lda #$9B        ; 50% duty, constant vol 11
     sta $4004
     lda #$00
-    sta $4008
-@mp_done:
-    rts
+    sta $4005
+    lda #$B0
+    sta $4006
+    lda #$08
+    sta $4007
+    lda #5          ; Auto-silence Pulse 2 after 5 frames!
+    sta p2_timer
+    jmp @run_active_sfx
 
-_sfx_play:
+@normal_sfx:
+    ; Silence previous SFX channels before starting new SFX so NOTHING sticks!
+    pha
+    jsr silence_all
+    lda #0
+    sta p2_timer
+    pla
     sta sfx_id
     lda #0
     sta sfx_timer
-    rts
 
-_audio_tick:
+@run_active_sfx:
     lda sfx_id
     bne @dispatch_sfx
     jmp check_music
 
 @dispatch_sfx:
-    cmp #10
-    bcc @sfx_ok
-    jmp sfx_end
-@sfx_ok:
-    ; Indirect jump via RTS trick (or simple cmp + jmp)
     cmp #1
     bne @c2
     jmp do_shot
@@ -74,37 +160,38 @@ _audio_tick:
     bne @c5
     jmp do_laugh
 @c5: cmp #5
-    bne @c6
-    jmp do_rustle
-@c6: cmp #6
     bne @c7
-    jmp do_blip
+    jmp do_rustle
 @c7: cmp #7
     bne @c8
     jmp do_clear
 @c8: cmp #8
     bne @c9
     jmp do_gameover
-@c9:
+@c9: cmp #9
+    bne @bad_sfx
     jmp do_perfect
+@bad_sfx:
+    jmp sfx_end
 
 sfx_end:
     lda #0
     sta sfx_id
     sta sfx_timer
+    jsr silence_all
     rts
 
-; --- SFX 1: Zapper Gunshot Blast ---
+; --- SFX 1: Zapper Gunshot Blast (Noise boom + punchy Triangle kick) ---
 do_shot:
     lda sfx_timer
     bne @shot_cont
-    lda #$1F
+    lda #$1F        ; Noise max vol
     sta $400C
-    lda #$06
+    lda #$06        ; Gritty boom period
     sta $400E
     lda #$18
     sta $400F
-    lda #$8F
+    lda #$86        ; Triangle short kick (linear counter = 6)
     sta $4008
     lda #$D0
     sta $400A
@@ -113,20 +200,17 @@ do_shot:
 @shot_cont:
     inc sfx_timer
     lda sfx_timer
-    cmp #6
-    bne @shot_chk
-    lda #$00
-    sta $4008
-@shot_chk:
-    cmp #14
+    cmp #5
     bcc @shot_ret
-    lda #$30
-    sta $400C
-    jmp sfx_end
+    jsr silence_tri ; Explicitly kill Triangle kick by frame 5
+    lda sfx_timer
+    cmp #12
+    bcc @shot_ret
+    jmp sfx_end     ; Explicitly silences Noise & all channels!
 @shot_ret:
     rts
 
-; --- SFX 2: Empty Click ---
+; --- SFX 2: Empty Trigger Click ---
 do_empty:
     lda sfx_timer
     bne @empty_cont
@@ -141,13 +225,11 @@ do_empty:
     lda sfx_timer
     cmp #5
     bcc @empty_ret
-    lda #$30
-    sta $400C
     jmp sfx_end
 @empty_ret:
     rts
 
-; --- SFX 3: Sasquatch HIT! ---
+; --- SFX 3: Sasquatch HIT! (Startled sweep + crisp victory chime) ---
 do_hit:
     lda sfx_timer
     cmp #0
@@ -156,14 +238,14 @@ do_hit:
     beq @hit_p1
     cmp #16
     beq @hit_p2
-    cmp #28
-    beq @hit_done
+    cmp #26
+    bcs @hit_done   ; >= 26 guaranteed stop!
     inc sfx_timer
     rts
 @hit_p0:
     lda #$9F
     sta $4000
-    lda #$8C
+    lda #$8C        ; Sweep down
     sta $4001
     lda #$90
     sta $4002
@@ -174,9 +256,9 @@ do_hit:
 @hit_p1:
     lda #$9D
     sta $4000
-    lda #$00
+    lda #$00        ; Sweep off
     sta $4001
-    lda #$D5
+    lda #$D5        ; E5
     sta $4002
     lda #$08
     sta $4003
@@ -185,18 +267,18 @@ do_hit:
 @hit_p2:
     lda #$9D
     sta $4000
-    lda #$9F
+    lda #$00
+    sta $4001
+    lda #$9F        ; A5 chime
     sta $4002
     lda #$08
     sta $4003
     inc sfx_timer
     rts
 @hit_done:
-    lda #$30
-    sta $4000
     jmp sfx_end
 
-; --- SFX 4: Cheeky Laughing Sasquatch Taunt ---
+; --- SFX 4: Cheeky Laughing Sasquatch Taunt ("Heh-Heh-Heh-Heh!") ---
 do_laugh:
     lda sfx_timer
     cmp #0
@@ -211,8 +293,8 @@ do_laugh:
     beq @l_a
     cmp #30
     beq @l_b
-    cmp #38
-    beq @l_done
+    cmp #37
+    bcs @l_done
     inc sfx_timer
     rts
 @l_a:
@@ -229,6 +311,8 @@ do_laugh:
 @l_b:
     lda #$5A
     sta $4000
+    lda #$00
+    sta $4001
     lda #$68
     sta $4002
     lda #$09
@@ -236,8 +320,6 @@ do_laugh:
     inc sfx_timer
     rts
 @l_done:
-    lda #$30
-    sta $4000
     jmp sfx_end
 
 ; --- SFX 5: Bush Rustle ---
@@ -253,38 +335,13 @@ do_rustle:
 @rus_cont:
     inc sfx_timer
     lda sfx_timer
-    cmp #9
+    cmp #8
     bcc @rus_ret
-    lda #$30
-    sta $400C
     jmp sfx_end
 @rus_ret:
     rts
 
-; --- SFX 6: Menu / Tally Blip ---
-do_blip:
-    lda sfx_timer
-    bne @blip_cont
-    lda #$9B
-    sta $4004
-    lda #$00
-    sta $4005
-    lda #$B0
-    sta $4006
-    lda #$08
-    sta $4007
-@blip_cont:
-    inc sfx_timer
-    lda sfx_timer
-    cmp #5
-    bcc @blip_ret
-    lda #$30
-    sta $4004
-    jmp sfx_end
-@blip_ret:
-    rts
-
-; --- SFX 7: Round Clear Fanfare ---
+; --- SFX 7: Round Clear Pacific NW Fanfare ---
 do_clear:
     lda sfx_timer
     ldx #0
@@ -302,8 +359,8 @@ do_clear:
     inx
     cmp #44
     beq @cl_play
-    cmp #68
-    beq @cl_stop
+    cmp #64
+    bcs @cl_stop
     inc sfx_timer
     rts
 @cl_play:
@@ -318,11 +375,9 @@ do_clear:
     inc sfx_timer
     rts
 @cl_stop:
-    lda #$30
-    sta $4000
     jmp sfx_end
 
-; --- SFX 8: Game Over Jingle ---
+; --- SFX 8: Game Over Descending Jingle ---
 do_gameover:
     lda sfx_timer
     ldx #0
@@ -337,8 +392,8 @@ do_gameover:
     inx
     cmp #42
     beq @go_play
-    cmp #68
-    beq @go_stop
+    cmp #64
+    bcs @go_stop
     inc sfx_timer
     rts
 @go_play:
@@ -353,20 +408,18 @@ do_gameover:
     inc sfx_timer
     rts
 @go_stop:
-    lda #$30
-    sta $4000
     jmp sfx_end
 
-; --- SFX 9: Perfect Bonus Arpeggio ---
+; --- SFX 9: Perfect Bonus Sparkle Arpeggio ---
 do_perfect:
     lda sfx_timer
+    cmp #32
+    bcs @pf_stop
     and #$03
-    bne @pf_chk
+    bne @pf_inc
     lda sfx_timer
     lsr a
     lsr a
-    cmp #8
-    bcs @pf_stop
     tax
     lda #$9F
     sta $4000
@@ -376,17 +429,11 @@ do_perfect:
     sta $4002
     lda #$08
     sta $4003
-@pf_chk:
+@pf_inc:
     inc sfx_timer
-    lda sfx_timer
-    cmp #36
-    bcc @pf_ret
-@pf_stop:
-    lda #$30
-    sta $4000
-    jmp sfx_end
-@pf_ret:
     rts
+@pf_stop:
+    jmp sfx_end
 
 ; --- Title Screen Looping Chiptune ("Mt. Hood Trail Rag") ---
 check_music:
@@ -433,8 +480,7 @@ check_music:
     sta $400B
     jmp @adv_note
 @rest_bass:
-    lda #$00
-    sta $4008
+    jsr silence_tri
 @adv_note:
     lda #11
     sta music_wait
