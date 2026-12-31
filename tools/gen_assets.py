@@ -61,6 +61,8 @@ FONT_RAW = {
     'X': ["11   11 "," 11 11  ","  111   ","   1    ","  111   "," 11 11  ","11   11 ","        "],
     'Y': ["11   11 "," 11 11  ","  111   ","   11   ","   11   ","   11   ","   11   ","        "],
     'Z': ["1111111 ","     11 ","    11  ","   11   ","  11    "," 11     ","1111111 ","        "],
+    '?': [" 11111  ","11   11 ","    11  ","   11   ","   11   ","        ","   11   ","        "],
+    ',': ["        ","        ","        ","        ","        ","   11   ","   11   ","  11    "],
 }
 
 def encode_tile(grid):
@@ -89,7 +91,7 @@ def str_to_grid(lines, cmap=None):
     return g
 
 def make_shared_bg_tiles():
-    tiles = [None] * 64
+    tiles = [None] * 70
     for c in range(4):
         tiles[c] = encode_tile([[c] * 8 for _ in range(8)])
 
@@ -127,6 +129,14 @@ def make_shared_bg_tiles():
     tiles[0x3D] = box_tile(["  @@@@  ","  @@    ","  @@    ","  @@    ","  @@    ","  @@    ","  @@@@  ","        "])
     tiles[0x3E] = box_tile(["  @@@@  ","    @@  ","    @@  ","    @@  ","    @@  ","    @@  ","  @@@@  ","        "])
     tiles[0x3F] = box_tile([" @ @ @  ","  @@@   ","  @@@@  ","  @@@@  ","   @@@  ","   @@@  ","        ","        "])
+
+    # $40: Ranger Heart Full, $41: Heart Empty, $42: Boss HP Full, $43: Boss HP Empty
+    tiles[0x40] = box_tile([" ##  ## ","#@##@###","########","########"," ###### ","  ####  ","   ##   ","        "])
+    tiles[0x41] = box_tile([" @@  @@ ","@  @@  @","@      @","@      @"," @    @ ","  @  @  ","   @@   ","        "])
+    tiles[0x42] = box_tile(["        "," ###### "," #@#### "," ###### "," ###### "," ###### ","        ","        "])
+    tiles[0x43] = box_tile(["        "," @@@@@@ "," @    @ "," @    @ "," @    @ "," @@@@@@ ","        ","        "])
+    tiles[0x44] = font_tile('?')
+    tiles[0x45] = font_tile(',')
     return tiles
 
 
@@ -534,6 +544,288 @@ def build_sprite_bank():
     # $B0: Startled '!' alert bubble
     put(0xB0, ["..1111..",".122221.",".123321.",".123321.",".122221.","..1221..",".123321.","..1111.."])
 
+    # $B1: Digit '2' (for 200 / 2000 score popups)
+    put(0xB1, [".111111.",".133331.",".111131.",".133331.",".131111.",".133331.",".111111.","........"])
+    # $B2: Minus sign '-' (for -500 decoy penalty)
+    put(0xB2, ["........","........",".111111.",".133331.",".111111.","........","........","........"])
+    # $B3: Glint / Sparkle star (Golden 'Squatch & interactive props)
+    put(0xB3, ["...3....","...3....","..232...","3333333.","..232...","...3....","...3....","........"])
+    # $B4: Small distant snowball (8x8)
+    put(0xB4, ["..1111..",".133321.","13333221","13332221","13222211",".122111.","..1111..","........"])
+
+    # $B5-$B8: Large incoming snowball (16x16 = 2x2)
+    put_meta(0xB5, [
+        ".....111111.....",
+        "...1133333211...",
+        "..133333332221..",
+        ".13333333322221.",
+        ".13333333222221.",
+        "1333333332222221",
+        "1333333322222221",
+        "1333333222222221",
+        "1333332222222211",
+        "1333222222222111",
+        ".13222222222111.",
+        ".12222222221111.",
+        "..122222211111..",
+        "...1122111111...",
+        ".....111111.....",
+        "................",
+    ], 2, 2)
+
+    # $B9-$BE: Flying UFO / Cryptid Saucer Frame 0 (24x16 = 3x2)
+    put_meta(0xB9, [
+        "........11111111........",
+        "......112333332211......",
+        ".....12333333322221.....",
+        "....1233322222222221....",
+        "..11122222222222222111..",
+        ".1222222222222222222221.",
+        "123322223322223322223321",
+        "123322223322223322223321",
+        "122222222222222222222221",
+        ".1122222222222222222211.",
+        "...111222222222222111...",
+        ".....11133333333111.....",
+        "........11111111........",
+        ".........3....3.........",
+        "........3......3........",
+        "........................",
+    ], 3, 2)
+
+    # $BF-$C4: Flying UFO / Cryptid Saucer Frame 1 (24x16 = 3x2, alternating lights)
+    put_meta(0xBF, [
+        "........11111111........",
+        "......112233333211......",
+        ".....12223333333221.....",
+        "....1222222222333221....",
+        "..11122222222222222111..",
+        ".1222222222222222222221.",
+        "122223322223322223322221",
+        "122223322223322223322221",
+        "122222222222222222222221",
+        ".1122222222222222222211.",
+        "...111222222222222111...",
+        ".....11122222222111.....",
+        "........11111111........",
+        "........3..33..3........",
+        ".......3...33...3.......",
+        "........................",
+    ], 3, 2)
+
+    # $C5-$CA: Friendly Decoy — Mt. Hood Hiker Frame 0 (16x24 = 2x3, Pal 3: green pack, red shirt, peach face)
+    put_meta(0xC5, [
+        ".....111111.....",
+        "....12222221....",
+        "..111111111111..",
+        "....13333331....",
+        "....13133131....",
+        "....13333331....",
+        ".....133331.....",
+        "..1111222211....",
+        ".111122222211...",
+        ".1111222222213..",
+        ".1111222222133..",
+        ".111122222211...",
+        ".11112222221....",
+        "..1111111111....",
+        "....11111111....",
+        "....111..111....",
+        "....111..111....",
+        "...111....111...",
+        "...111....111...",
+        "...121....121...",
+        "..1221....1221..",
+        "..1111....1111..",
+        "................",
+        "................",
+    ], 2, 3)
+
+    # $CB-$D0: Friendly Decoy — Mt. Hood Hiker Frame 1 (16x24 = 2x3, waving hello!)
+    put_meta(0xCB, [
+        ".....111111.....",
+        "....12222221..33",
+        "..11111111111133",
+        "....13333331.121",
+        "....13133131121.",
+        "....1333333121..",
+        ".....13333121...",
+        "..1111222221....",
+        ".11112222221....",
+        ".11112222221....",
+        ".11112222221....",
+        ".11112222221....",
+        ".11112222221....",
+        "..1111111111....",
+        "....11111111....",
+        "....111..111....",
+        "....111..111....",
+        "....111..111....",
+        "....111..111....",
+        "....121..121....",
+        "....1221.1221...",
+        "....1111.1111...",
+        "................",
+        "................",
+    ], 2, 3)
+
+    # $D1-$D6: Friendly Decoy — PNW Black Bear Frame 0 (24x16 = 3x2, Pal 2: dark fur, snout)
+    put_meta(0xD1, [
+        "...............11..11...",
+        "......111111111121121...",
+        "....111111111111111111..",
+        "...11122111111111131111.",
+        "..1112221111111111111331",
+        ".11111111111111111113321",
+        ".11111111111111111111331",
+        ".1111111111111111111111.",
+        "..1111111111111111111...",
+        "..111111111111111111....",
+        "..1111...1111..1111.....",
+        "..111....111...111......",
+        ".1111....111....111.....",
+        ".1221...1221....1221....",
+        "........................",
+        "........................",
+    ], 3, 2)
+
+    # $D7-$DC: Friendly Decoy — PNW Black Bear Frame 1 (24x16 = 3x2, striding)
+    put_meta(0xD7, [
+        "...............11..11...",
+        "......111111111121121...",
+        "....111111111111111111..",
+        "...11122111111111131111.",
+        "..1112221111111111111331",
+        ".11111111111111111113321",
+        ".11111111111111111111331",
+        ".1111111111111111111111.",
+        "..1111111111111111111...",
+        "..111111111111111111....",
+        "...1111.1111....1111....",
+        "....111..111.....111....",
+        "....111...111....111....",
+        "...1221...1221...1221...",
+        "........................",
+        "........................",
+    ], 3, 2)
+
+    # $DD-$E0: Stage Prop 0 — Trillium Lake Floating Buoy (16x16 = 2x2)
+    put_meta(0xDD, [
+        "......1111......",
+        ".....133331.....",
+        ".....122221.....",
+        "....12222221....",
+        "....13333331....",
+        "...1333333331...",
+        "...1222222221...",
+        "..122222222221..",
+        "..133333333331..",
+        ".13333333333331.",
+        ".12222222222221.",
+        ".12222222222221.",
+        "1331111111111331",
+        ".33333333333333.",
+        "................",
+        "................",
+    ], 2, 2)
+
+    # $E1-$E4: Stage Prop 1 — Timberline Lodge Hanging Brass Bell (16x16 = 2x2)
+    put_meta(0xE1, [
+        "......1111......",
+        ".....123321.....",
+        ".....122221.....",
+        "....12233221....",
+        "...1223322221...",
+        "...1223222221...",
+        "..122322222221..",
+        "..122322222221..",
+        ".12232222222221.",
+        ".12222222222221.",
+        "1233333333333321",
+        "1111111111111111",
+        "......1331......",
+        "......1221......",
+        ".......11.......",
+        "................",
+    ], 2, 2)
+
+    # $E5-$E8: Stage Prop 2 — Giant Pinecone / Clay Bonus Target Frame 0 (16x16 = 2x2)
+    put_meta(0xE5, [
+        "......1111......",
+        ".....123321.....",
+        "....12211221....",
+        "...1232223221...",
+        "..122123321221..",
+        "..123221122321..",
+        ".12212322321221.",
+        ".12322122122321.",
+        ".12212333321221.",
+        "..123221122321..",
+        "..122123321221..",
+        "...1232223221...",
+        "....12211221....",
+        ".....122221.....",
+        "......1111......",
+        "................",
+    ], 2, 2)
+
+    # $E9-$EC: Stage Prop 3 — Lost Lake Glowing Camp Lantern (16x16 = 2x2)
+    put_meta(0xE9, [
+        ".....111111.....",
+        "....12....21....",
+        "....11111111....",
+        "...1222222221...",
+        "....13333331....",
+        "...1233333321...",
+        "...1233223321...",
+        "...1233333321...",
+        "...1233333321...",
+        "...1233333321...",
+        "....12222221....",
+        "...1222222221...",
+        "..122222222221..",
+        "..111111111111..",
+        "................",
+        "................",
+    ], 2, 2)
+
+    # $ED-$EF: Alpha 'Squatch Summit Boss Icy Antler / Frost Mane Crest (24x8 = 3x1)
+    put_meta(0xED, [
+        "..3..................3..",
+        ".131...3........3...131.",
+        ".1321.131......131.1231.",
+        "..13211321.33.12311231..",
+        "...123223213312322321...",
+        "....1223333333333221....",
+        ".....11222333322211.....",
+        "......111222222111......",
+    ], 3, 1)
+
+    # $F0-$F3: Spinning Pinecone Frame 1 (for Clay Bonus flight animation, 16x16 = 2x2)
+    put_meta(0xF0, [
+        "................",
+        ".....111111.....",
+        "...1123222211...",
+        "..123212321221..",
+        ".12212321232121.",
+        ".12322123212321.",
+        "1221232212321221",
+        "1232123333212321",
+        "1221232212321221",
+        ".12321232122321.",
+        ".12212321232121.",
+        "..122123212321..",
+        "...1122223211...",
+        ".....111111.....",
+        "................",
+        "................",
+    ], 2, 2)
+
+    # $F4: Red/White X warning marker (friendly-fire decoy feedback)
+    put(0xF4, ["11....11","121..121",".121121.","..1331..",".121121.","121..121","11....11","........"])
+    # $F5: "+1" shell refill icon (8x8)
+    put(0xF5, ["..3..33.","..3.333.","33333.3.","..3...3.","..3...3.",".....333","........","........"])
+
     return b"".join(tiles)
 
 
@@ -581,10 +873,16 @@ class SceneBuilder:
                 idx = 0x1A + ":-'!./".index(ch)
             elif ch == '=':
                 idx = 0x3A
+            elif ch == '+':
+                idx = 0x3C
             elif ch == '[':
                 idx = 0x3D
             elif ch == ']':
                 idx = 0x3E
+            elif ch == '?':
+                idx = 0x44
+            elif ch == ',':
+                idx = 0x45
             else:
                 idx = 0x01
             self.tile_override[(x, ty)] = idx
@@ -797,9 +1095,9 @@ def build_title_screen():
         for tx in range(32):
             sc.tile_override[(tx, ty)] = 0x01
 
-    sc.put_tile_text(7, 19, "1 'SQUATCH TOUR")
-    sc.put_tile_text(7, 21, "2 'SQUATCH TOUR")
-    sc.put_tile_text(7, 23, "SELECT LOCATION")
+    sc.put_tile_text(7, 19, "STORY HUNT")
+    sc.put_tile_text(7, 21, "LOCATION SELECT")
+    sc.put_tile_text(7, 23, "MODE: 1-'SQUATCH")
     sc.put_tile_text(7, 25, "CTRL: ZAPPER")
     sc.put_tile_text(6, 27, "TOP SCORE 000000")
     sc.put_tile_text(4, 28, "PULL TRIGGER OR START")
@@ -1077,6 +1375,133 @@ def build_lost_lake_camp():
     return sc
 
 
+def build_story_screen():
+    """Classic NES Story Cutscene / Ranger Dispatch & Victory Screen (CHR Bank 0)."""
+    sc = SceneBuilder(fill_color=0)
+    # Rows 0..3: Gold/Amber Header Banner (Pal 2, safely inside NTSC CRT overscan!)
+    sc.set_pal_rect(0, 0, 32, 4, 2)
+    for ty in range(0, 4):
+        for tx in range(32):
+            sc.tile_override[(tx, ty)] = 0x01
+    sc.put_tile_text(5, 2, "RANGER FIELD DISPATCH")
+
+    # Rows 4..11: Starry Mt. Hood Peak Silhouette (Pal 0) + Framing Pines (Pal 1)
+    sc.set_pal_rect(0, 4, 32, 12, 0)
+    for tx, ty in [(3,4),(7,5),(24,4),(28,6),(5,7),(26,8),(10,4),(21,5)]:
+        sc.stamp_tile_art(tx, ty, STAR_A if (tx & 1) == 0 else STAR_B)
+    stamp_mt_hood(sc, 15, 4, 8, pal=0, snow_rows=3)
+    stamp_tall_pine(sc, 0, 6, 6, pal=1)
+    stamp_tall_pine(sc, 2, 8, 4, pal=1)
+    stamp_tall_pine(sc, 28, 8, 4, pal=1)
+    stamp_tall_pine(sc, 30, 6, 6, pal=1)
+
+    # Rows 12..29: Crisp Black/Gold/White Dialogue & Prompt Panel (Pal 3)
+    sc.set_pal_rect(0, 12, 32, 30, 3)
+    for ty in range(12, 30):
+        for tx in range(32):
+            sc.tile_override[(tx, ty)] = 0x01
+
+    # Main story dialogue frame (cols 1..30, rows 13..25)
+    for x in range(2, 30):
+        sc.tile_override[(x, 13)] = 0x05
+        sc.tile_override[(x, 25)] = 0x0A
+    for y in range(14, 25):
+        sc.tile_override[(1, y)] = 0x07
+        sc.tile_override[(30, y)] = 0x08
+    sc.tile_override[(1, 13)] = 0x04
+    sc.tile_override[(30, 13)] = 0x06
+    sc.tile_override[(1, 25)] = 0x09
+    sc.tile_override[(30, 25)] = 0x0B
+
+    # Left portrait mini-frame (cols 2..7, rows 15..22) — Ranger/Alpha sprite sits inside!
+    for x in range(3, 7):
+        sc.tile_override[(x, 15)] = 0x05
+        sc.tile_override[(x, 22)] = 0x0A
+    for y in range(16, 22):
+        sc.tile_override[(2, y)] = 0x07
+        sc.tile_override[(7, y)] = 0x08
+    sc.tile_override[(2, 15)] = 0x04
+    sc.tile_override[(7, 15)] = 0x06
+    sc.tile_override[(2, 22)] = 0x09
+    sc.tile_override[(7, 22)] = 0x0B
+
+    sc.put_tile_text(5, 27, "PULL TRIGGER OR START")
+    return sc
+
+
+def build_clay_bonus():
+    """Clay-Shooting Bonus Stage (CHR Bank 1) — Huge open sky for flying pinecones & UFOs!"""
+    sc = SceneBuilder(fill_color=0)
+    # Rows 0..17: Wide panoramic sky + distant Mt. Hood crest (Pal 0)
+    sc.set_pal_rect(0, 0, 32, 18, 0)
+    stamp_cloud(sc, 4, 2, 4)
+    stamp_cloud(sc, 22, 3, 5)
+    for tx, ty in [(2,6),(10,4),(19,2),(28,5),(7,8),(26,8)]:
+        sc.stamp_tile_art(tx, ty, STAR_A if (tx & 1) == 0 else STAR_B)
+    stamp_mt_hood(sc, 15, 10, 8, pal=0, snow_rows=4)
+
+    # Rows 18..23: Low alpine treeline & foreground ridge (Pal 1)
+    stamp_treeline(sc, 18, 0, 32, pal=1)
+    stamp_foreground_bushes(sc, 20, pal=1)
+
+    sc.draw_hud_frame()
+    sc.put_tile_text(9, 26, "CLY")
+    return sc
+
+
+def build_summit_boss():
+    """Mt. Hood Summit Boss Finale Stage (CHR Bank 0) — Blizzard peak & rocky summit crags!"""
+    sc = SceneBuilder(fill_color=0)
+    # Rows 0..15: Stormy blizzard summit sky + massive close-up Mt. Hood peak (Pal 0)
+    sc.set_pal_rect(0, 0, 32, 16, 0)
+    for tx, ty in [(2,2),(6,5),(11,3),(20,2),(25,4),(29,6),(4,9),(27,10),(9,11),(22,9)]:
+        sc.stamp_tile_art(tx, ty, STAR_A if (tx & 1) == 0 else STAR_B)
+    stamp_mt_hood(sc, 15, 1, 19, pal=0, snow_rows=6)
+
+    # Rows 16..23: Rugged snow-capped rocky summit crags (Pal 1)
+    sc.set_pal_rect(0, 16, 32, 24, 1)
+    CRAG_SNOW_L = ["......33","....3333","..333322",".3332221","33222111","22211111","21111211","11111111"]
+    CRAG_SNOW_M = ["..3333..","33333333","33332333","23222232","22212222","12111211","11121111","11111111"]
+    CRAG_SNOW_R = ["33......","3333....","223333..","1222333.","11122233","11111222","11211112","11111111"]
+    CRAG_ROCK_A = ["11211111","12221121","11121222","21111112","11221111","12211211","11112221","11111111"]
+    CRAG_ROCK_B = ["11112111","21122211","22111211","11121112","11221111","11121121","21111221","11111111"]
+
+    # Three rocky summit crags tucking seamlessly over Mt. Hood's base
+    crag_heights = [
+        18,17,16,16,17,17,18,18,18,19,
+        19,18,17,16,16,16,17,18,18,19,
+        19,18,17,16,16,16,17,17,18,18,19,19
+    ]
+    for tx in range(32):
+        top_y = crag_heights[tx]
+        left_h = crag_heights[tx - 1] if tx > 0 else top_y
+        right_h = crag_heights[tx + 1] if tx < 31 else top_y
+        if left_h > top_y and right_h <= top_y:
+            cap = CRAG_SNOW_L
+        elif right_h > top_y and left_h <= top_y:
+            cap = CRAG_SNOW_R
+        else:
+            cap = CRAG_SNOW_M
+        sc.stamp_tile_art(tx, top_y, cap)
+        for ty in range(top_y + 1, 24):
+            sc.stamp_tile_art(tx, ty, CRAG_ROCK_A if ((tx + ty) & 1) == 0 else CRAG_ROCK_B)
+
+    # Rows 24..29: Summit Boss HUD (LIFE hearts | BOSS HP bar | SCORE)
+    sc.draw_hud_frame()
+    sc.put_tile_text(2, 27, "LIFE")
+    sc.tile_override[(2, 26)] = 0x40
+    sc.tile_override[(3, 26)] = 0x40
+    sc.tile_override[(4, 26)] = 0x40
+    sc.put_tile_text(9, 26, "HP ")
+    for i in range(10):
+        sc.tile_override[(12 + i, 26)] = 0x42
+        sc.tile_override[(12 + i, 27)] = 0x01
+    sc.put_tile_text(10, 27, "ALPHA BOSS")
+    sc.put_tile_text(2, 24, "BOSS")
+    sc.put_tile_text(8, 24, "MT. HOOD SUMMIT ")
+    return sc
+
+
 # ============================================================================
 # RLE Compressor & Output
 # ============================================================================
@@ -1128,28 +1553,31 @@ def main():
         return bg_bytes + spr_bank
 
     pool0 = list(shared_bg)
-    nt_title, fb0 = build_title_screen().build_nametable(pool0)
+    nt_title, fb0a = build_title_screen().build_nametable(pool0)
+    nt_story, fb0b = build_story_screen().build_nametable(pool0)
+    nt_summit, fb0c = build_summit_boss().build_nametable(pool0)
     chr0 = pack_chr_bank(pool0)
-    print(f"Bank 0 (Title):          {len(pool0):3d}/256 BG tiles (fallbacks={fb0})")
-    assert fb0 == 0
+    print(f"Bank 0 (Title+Story+Summit): {len(pool0):3d}/256 BG tiles (fallbacks={fb0a+fb0b+fb0c})")
+    assert fb0a == 0 and fb0b == 0 and fb0c == 0
 
     pool1 = list(shared_bg)
-    nt_trillium, fb1 = build_trillium_lake().build_nametable(pool1)
+    nt_trillium, fb1a = build_trillium_lake().build_nametable(pool1)
+    nt_clay, fb1b = build_clay_bonus().build_nametable(pool1)
     chr1 = pack_chr_bank(pool1)
-    print(f"Bank 1 (Trillium Lake):  {len(pool1):3d}/256 BG tiles (fallbacks={fb1})")
-    assert fb1 == 0
+    print(f"Bank 1 (Trillium+Clay):      {len(pool1):3d}/256 BG tiles (fallbacks={fb1a+fb1b})")
+    assert fb1a == 0 and fb1b == 0
 
     pool2 = list(shared_bg)
     nt_timberline, fb2 = build_timberline_lodge().build_nametable(pool2)
     chr2 = pack_chr_bank(pool2)
-    print(f"Bank 2 (Timberline):     {len(pool2):3d}/256 BG tiles (fallbacks={fb2})")
+    print(f"Bank 2 (Timberline):         {len(pool2):3d}/256 BG tiles (fallbacks={fb2})")
     assert fb2 == 0
 
     pool3 = list(shared_bg)
     nt_ramona, fb3a = build_ramona_falls().build_nametable(pool3)
     ramona_count = len(pool3)
     nt_lostlake, fb3b = build_lost_lake_camp().build_nametable(pool3)
-    print(f"Bank 3 (Ramona+LostLk):  {len(pool3):3d}/256 BG tiles (Ramona={ramona_count}, +LostLake={len(pool3)-ramona_count}, fb={fb3a+fb3b})")
+    print(f"Bank 3 (Ramona+LostLk):      {len(pool3):3d}/256 BG tiles (Ramona={ramona_count}, +LostLake={len(pool3)-ramona_count}, fb={fb3a+fb3b})")
     assert fb3a == 0 and fb3b == 0
     chr3 = pack_chr_bank(pool3)
 
@@ -1158,12 +1586,18 @@ def main():
             f.write(data)
 
     rle_title = rle_encode(nt_title)
+    rle_story = rle_encode(nt_story)
+    rle_summit = rle_encode(nt_summit)
     rle_trillium = rle_encode(nt_trillium)
+    rle_clay = rle_encode(nt_clay)
     rle_timberline = rle_encode(nt_timberline)
     rle_ramona = rle_encode(nt_ramona)
     rle_lostlake = rle_encode(nt_lostlake)
 
-    print(f"RLE Nametables total: {len(rle_title)+len(rle_trillium)+len(rle_timberline)+len(rle_ramona)+len(rle_lostlake)} bytes")
+    total_rle = (len(rle_title) + len(rle_story) + len(rle_summit) +
+                 len(rle_trillium) + len(rle_clay) + len(rle_timberline) +
+                 len(rle_ramona) + len(rle_lostlake))
+    print(f"RLE Nametables total: {total_rle} bytes")
 
     header_parts = [
         "#ifndef SCREENS_DATA_H",
@@ -1171,7 +1605,13 @@ def main():
         "",
         fmt_c_array("nt_title_rle", rle_title),
         "",
+        fmt_c_array("nt_story_rle", rle_story),
+        "",
+        fmt_c_array("nt_summit_rle", rle_summit),
+        "",
         fmt_c_array("nt_trillium_rle", rle_trillium),
+        "",
+        fmt_c_array("nt_clay_rle", rle_clay),
         "",
         fmt_c_array("nt_timberline_rle", rle_timberline),
         "",

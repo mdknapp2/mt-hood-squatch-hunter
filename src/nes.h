@@ -36,6 +36,22 @@
 #define SFX_CLEAR        7
 #define SFX_GAMEOVER     8
 #define SFX_PERFECT      9
+#define SFX_GOLD         10
+#define SFX_UFO          11
+#define SFX_DECOY        12
+#define SFX_PROP         13
+#define SFX_SNOW_THROW   14
+#define SFX_SNOW_HIT     15
+#define SFX_PLAYER_HIT   16
+#define SFX_BOSS_HIT     17
+#define SFX_VICTORY      18
+
+/* Music track IDs (audio.s) */
+#define MUS_STOP         0
+#define MUS_TITLE        1
+#define MUS_STORY        2
+#define MUS_CLAY         3
+#define MUS_BOSS         4
 
 /* Shared globals defined in crt0.s / BSS */
 extern volatile unsigned char nmi_count;
@@ -71,6 +87,6 @@ unsigned char __fastcall__ zapper_poll_target_frame(void);
 /* Audio routines (audio.s) */
 void __fastcall__ audio_init(void);
 void __fastcall__ sfx_play(unsigned char id);
-void __fastcall__ music_play(unsigned char track); /* 0=stop, 1=title theme */
+void __fastcall__ music_play(unsigned char track); /* 0=stop, 1=title, 2=story, 3=clay, 4=boss */
 
 #endif
