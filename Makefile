@@ -6,7 +6,7 @@ PY = python3
 ROM = mt_hood_squatch_hunter.nes
 BUILD = build
 
-CFLAGS = -Ors -t none --cpu 6502 -I src -I $(BUILD)
+CFLAGS = -Ors -Cl -t none --cpu 6502 -I src -I $(BUILD)
 
 all: $(ROM)
 

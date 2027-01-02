@@ -826,6 +826,184 @@ def build_sprite_bank():
     # $F5: "+1" shell refill icon (8x8)
     put(0xF5, ["..3..33.","..3.333.","33333.3.","..3...3.","..3...3.",".....333","........","........"])
 
+    # --- Wii U v6 Story & Bonus Parity Sprites (packed into unused metasprite padding gaps!) ---
+    # $1C-$1F / $2C-$2F / $3C-$3F: Knapp's Red & White GEM e4 Golf Cart (32x24, 3 rows of 4x1)
+    # Use Pal with 1=dark outline, 2=bright red ($16), 3=crisp white ($30)!
+    put_meta(0x1C, [
+        "......11111111111111111111......",
+        ".....1333333333333333333331.....",
+        ".....13333333333333333333331....",
+        "......1111111111111111111131....",
+        "..3.3..11..............1..131...",
+        "..1.1..11..............1...131..",
+        ".12221.11...11.....11..1....131.",
+        ".12321.11..1331...1331.1.....11.",
+    ], 4, 1)
+    put_meta(0x2C, [
+        ".12221111..1331...133111111111..",
+        ".12221.11..133331.1333312222221.",
+        ".1222111111111111111111122222231",
+        ".1222122222222222222222222222231",
+        "..111122222222222222222222222221",
+        "....1222222222222222222222222221",
+        "....1222111122222222221111222221",
+        "...11111333111111111113331111111",
+    ], 4, 1)
+    put_meta(0x3C, [
+        ".....11333311.......11333311....",
+        ".....11311311.......11311311....",
+        ".....11333311.......11333311....",
+        "......111111.........111111.....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+    ], 4, 1)
+
+    # $F6-$F7: Seated Brown 'Squatch Driver peeking inside GEM e4 cab (16x8 = 2x1)
+    put_meta(0xF6, [
+        "....111111......",
+        "...12222221.....",
+        "..122333221.11..",
+        "..121313121131..",
+        "..123333321221..",
+        "..12233322221...",
+        ".12222222221....",
+        ".1222222221.....",
+    ], 2, 1)
+
+    # $4C-$4F: Pub 26 Flying Pepperoni Pizza Slice (16x16 = 2x2)
+    put_meta(0x4C, [
+        ".....111111.....",
+        "...1122332211...",
+        "..122333333221..",
+        ".12211111111221.",
+        ".11333223333311.",
+        "..133222333331..",
+        "..133322332231..",
+        "...1333332221...",
+        "...1332233221...",
+        "....13223331....",
+        "....1333331.....",
+        ".....13321......",
+        ".....13331......",
+        "......131.......",
+        ".......1........",
+        "................",
+    ], 2, 2)
+
+    # $5C-$5F: Charlie's Bar Flying Salted Pretzel (16x16 = 2x2)
+    put_meta(0x5C, [
+        "................",
+        "...1111..1111...",
+        "..123221122321..",
+        ".12222211222221.",
+        ".12211222211221.",
+        ".12211222211221.",
+        ".12321122112321.",
+        "..122222222221..",
+        "...1122332211...",
+        "...1222112221...",
+        "..122112211221..",
+        "..123222222321..",
+        "...1122112211...",
+        ".....11..11.....",
+        "................",
+        "................",
+    ], 2, 2)
+
+    # $6C-$6D: Frothy Cold Beer Pint Mug (8x16 = 1x2)
+    put_meta(0x6C, [
+        ".11111..",
+        "1333331.",
+        "1333331.",
+        "1133311.",
+        "12322111",
+        "122221.1",
+        "123221.1",
+        "122221.1",
+        "123221.1",
+        "12222111",
+        "123221..",
+        "122221..",
+        "122221..",
+        "133331..",
+        ".11111..",
+        "........",
+    ], 1, 2)
+
+    # $6E-$6F: Huckleberry Purple Clay Disc (16x8 = 2x1)
+    put_meta(0x6E, [
+        "....11111111....",
+        "..112233332211..",
+        ".12233333333221.",
+        "1222222222222221",
+        "1222222222222221",
+        ".11222222222211.",
+        "...1111111111...",
+        "................",
+    ], 2, 1)
+
+    # $7C-$7D: Fast Golden Pie Tin (16x8 = 2x1)
+    put_meta(0x7C, [
+        "...1111111111...",
+        ".11333333333311.",
+        "1333223333223331",
+        "1223333333333221",
+        ".12222222222221.",
+        "..112222222211..",
+        "....11111111....",
+        "................",
+    ], 2, 1)
+
+    # $8C-$8F: Mt. Hood Resort Hole 18 Flagstick Prop (16x16 = 2x2)
+    put_meta(0x8C, [
+        "..11............",
+        "..1311111.......",
+        "..1322222111....",
+        "..132322222211..",
+        "..132222222221..",
+        "..13222221111...",
+        "..1311111.......",
+        "..131...........",
+        "..131...........",
+        "..131...........",
+        "..131...........",
+        "..131...........",
+        "..131...........",
+        ".11311..........",
+        "1333331.........",
+        ".11111..........",
+    ], 2, 2)
+
+    # $A9-$AE: Friendly Bartender / Pub 26 Server (16x24 = 2x3, waving with apron!)
+    put_meta(0xA9, [
+        ".....111111.....",
+        "....12222221....",
+        "....13333331..33",
+        "....13133131.131",
+        "....13333331131.",
+        "....1311113131..",
+        ".....13333131...",
+        "...111222211....",
+        "..12213333121...",
+        "..12213333121...",
+        "..12213333121...",
+        "..12213333121...",
+        "...111333311....",
+        "....13333331....",
+        "....13333331....",
+        "....13333331....",
+        "....11111111....",
+        "....111..111....",
+        "....111..111....",
+        "....111..111....",
+        "...1111..1111...",
+        "................",
+        "................",
+        "................",
+    ], 2, 3)
+
     return b"".join(tiles)
 
 
@@ -1502,6 +1680,183 @@ def build_summit_boss():
     return sc
 
 
+def build_resort_golf():
+    """Location 0: MT. HOOD OREGON RESORT (Welches Golf — Hole 18, CHR Bank 0)."""
+    sc = SceneBuilder(fill_color=0)
+    # Rows 0..11: Bright sunny Welches sky, clouds & towering Mt. Hood (Pal 0)
+    sc.set_pal_rect(0, 0, 32, 12, 0)
+    stamp_cloud(sc, 3, 2, 4)
+    stamp_cloud(sc, 23, 1, 5)
+    stamp_mt_hood(sc, 15, 2, 10, pal=0, snow_rows=5)
+
+    # Rows 12..13: Lush Douglas fir fairway border (Pal 1) + framing evergreens
+    stamp_treeline(sc, 12, 0, 32, pal=1)
+    stamp_tall_pine(sc, 0, 6, 14, pal=1)
+    stamp_tall_pine(sc, 30, 6, 14, pal=1)
+
+    # Rows 14..19: Striped manicured emerald golf fairway (Pal 1)
+    sc.set_pal_rect(2, 14, 30, 20, 1)
+    GRASS_LIGHT = ["22222222","22322222","22222232","22222222","22223222","22222222","23222222","22222222"]
+    GRASS_DARK  = ["11111111","11211111","11111211","11111111","12111111","11111121","11111111","11121111"]
+    GREEN_PUTT  = ["33333333","33233333","33333233","33333333","32333333","33333323","33333333","33323333"]
+    for ty in range(14, 20):
+        for tx in range(2, 30):
+            if 10 <= tx <= 17 and ty in (15, 16):
+                sc.stamp_tile_art(tx, ty, GREEN_PUTT)
+            else:
+                sc.stamp_tile_art(tx, ty, GRASS_LIGHT if ((tx >> 1) & 1) == 0 else GRASS_DARK)
+
+    # Sandy golf bunker on right fairway (cols 20..25, rows 16..17, Pal 2!)
+    sc.set_pal_rect(20, 16, 26, 18, 2)
+    SAND_TOP_L = ["........","....3333","..333333",".3332333","33333323","33233333","33332333","22222222"]
+    SAND_TOP_M = ["..333333","33333233","33233333","33333332","33323333","33332333","23333323","22222222"]
+    SAND_TOP_R = ["........","3333....","333333..","3332333.","32333333","33333233","33323333","22222222"]
+    SAND_BOT   = ["33332333","33233333","23333323","22333222",".222222.","..2222..","........","........"]
+    sc.stamp_tile_art(20, 16, SAND_TOP_L)
+    for tx in range(21, 25):
+        sc.stamp_tile_art(tx, 16, SAND_TOP_M)
+    sc.stamp_tile_art(25, 16, SAND_TOP_R)
+    for tx in range(20, 26):
+        sc.stamp_tile_art(tx, 17, SAND_BOT)
+
+    # Hole 18 wooden tee sign on left (cols 4..7, rows 18..19, Pal 2!)
+    sc.set_pal_rect(4, 18, 8, 20, 2)
+    SIGN_POST = ["...11...","...11...","...11...","...11...","...11...","...11...","...11...","...11..."]
+    for tx in range(4, 8):
+        sc.stamp_tile_art(tx, 18, ["11111111","13333331","13222231","13333331","13222231","13333331","11111111","...11..."])
+        sc.stamp_tile_art(tx, 19, SIGN_POST)
+    sc.put_tile_text(4, 18, "H-18")
+
+    # Rows 20..23: Foreground manicured resort hedgerow (Pal 1)
+    stamp_foreground_bushes(sc, 20, pal=1)
+    sc.draw_hud_frame()
+    return sc
+
+
+def build_pub26():
+    """Bonus 1: PUB 26 WELCHES (Sunset Highway 26 Covered Cedar Patio, CHR Bank 1)."""
+    sc = SceneBuilder(fill_color=0)
+    # Rows 0..3: Covered cedar pergola roof & warm hanging Edison string lights (Pal 2)
+    sc.set_pal_rect(0, 0, 32, 4, 2)
+    BEAM_WOOD = ["11111111","22222222","22122222","22222122","22222222","11111111","........","........"]
+    BULB_TILE = ["........","11111111","...11...","..1331..","..1331..","...11...","........","........"]
+    for tx in range(32):
+        sc.stamp_tile_art(tx, 0, BEAM_WOOD)
+        sc.stamp_tile_art(tx, 1, BEAM_WOOD)
+        sc.stamp_tile_art(tx, 2, BEAM_WOOD)
+        sc.stamp_tile_art(tx, 3, BULB_TILE if (tx % 3) == 1 else ["........","11111111","........","........","........","........","........","........"])
+    sc.put_tile_text(8, 2, "PUB 26  WELCHES")
+
+    # Rows 4..13: Sunset Mt. Hood view between cedar pergola posts (Pal 0)
+    sc.set_pal_rect(0, 4, 32, 14, 0)
+    stamp_cloud(sc, 4, 5, 4)
+    stamp_cloud(sc, 23, 5, 4)
+    stamp_mt_hood(sc, 15, 5, 9, pal=0, snow_rows=4)
+
+    # Rows 14..17: Distant Highway 26 pine horizon (Pal 1)
+    sc.set_pal_rect(0, 14, 32, 18, 1)
+    stamp_treeline(sc, 14, 2, 30, pal=1)
+    for tx in range(2, 30):
+        sc.stamp_tile_art(tx, 16, PINE_FILL)
+        sc.stamp_tile_art(tx, 17, PINE_FILL)
+
+    # Cedar patio support posts on far left (cols 0..1) and far right (cols 30..31)
+    sc.set_pal_rect(0, 4, 2, 18, 2)
+    sc.set_pal_rect(30, 4, 32, 18, 2)
+    POST_L = ["11222221","11223221","11222221","11212221","11222221","11223221","11222221","11222221"]
+    POST_R = ["12222211","12232211","12222211","12212211","12222211","12232211","12222211","12222211"]
+    for ty in range(4, 18):
+        sc.stamp_tile_art(0, ty, POST_L)
+        sc.stamp_tile_art(1, ty, POST_R)
+        sc.stamp_tile_art(30, ty, POST_L)
+        sc.stamp_tile_art(31, ty, POST_R)
+
+    # Rows 18..23: Covered cedar patio bar counter (Pal 2)
+    sc.set_pal_rect(0, 18, 32, 24, 2)
+    BAR_TOP   = ["11111111","33333333","22222222","22322222","22222222","11111111","11222211","11222211"]
+    BAR_SLAT  = ["12222211","12232211","12222211","12222211","12232211","12222211","12222211","12222211"]
+    BAR_BASE  = ["11111111","12222221","12222221","11111111","11111111","11111111","11111111","11111111"]
+    for tx in range(32):
+        sc.stamp_tile_art(tx, 18, BAR_TOP)
+        for ty in range(19, 23):
+            sc.stamp_tile_art(tx, ty, BAR_SLAT)
+        sc.stamp_tile_art(tx, 23, BAR_BASE)
+
+    sc.draw_hud_frame()
+    sc.put_tile_text(2, 27, "TIME")
+    sc.put_tile_text(2, 26, "20S ")
+    sc.put_tile_text(9, 26, "SAV:00  MS:0 ")
+    sc.put_tile_text(9, 27, "SPARE STAFF! ")
+    sc.put_tile_text(2, 24, "BNS1")
+    sc.put_tile_text(8, 24, "PUB 26 WELCHES  ")
+    return sc
+
+
+def build_charlies_bar():
+    """Bonus 2: CHARLIE'S BAR (Government Camp Cozy Tavern Interior, CHR Bank 2)."""
+    sc = SceneBuilder(fill_color=0)
+    # Rows 0..3: Rustic cabin timber rafters & warm neon/amber sign (Pal 2)
+    sc.set_pal_rect(0, 0, 32, 4, 2)
+    WALL_PLANK = ["11111111","22222222","22212222","22222222","11111111","22222222","21222222","22222222"]
+    LAMP_SHADE = ["...11...","..1221..",".123321.","12333321","11111111","..3333..","........","........"]
+    for ty in range(0, 4):
+        for tx in range(32):
+            sc.stamp_tile_art(tx, ty, WALL_PLANK)
+    for lx in (3, 28):
+        sc.stamp_tile_art(lx, 2, LAMP_SHADE)
+        sc.stamp_tile_art(lx, 3, ["..3333..","...33...","........","........","........","........","........","........"])
+    sc.put_tile_text(9, 2, "CHARLIE'S BAR")
+
+    # Rows 4..17: Warm tavern back wall + framed Mt. Hood painting (cols 10..21, rows 4..11)
+    sc.set_pal_rect(0, 4, 32, 18, 2)
+    for ty in range(4, 18):
+        for tx in range(32):
+            sc.stamp_tile_art(tx, ty, WALL_PLANK)
+
+    # Framed Mt. Hood painting in center (cols 10..21, rows 4..11, Pal 0!)
+    sc.set_pal_rect(10, 4, 22, 12, 0)
+    for ty in range(4, 12):
+        for tx in range(10, 22):
+            sc.stamp_tile_art(tx, ty, ["........"] * 8)
+    stamp_mt_hood(sc, 15, 5, 6, pal=0, snow_rows=3)
+    # Crisp frame around painting
+    for tx in range(10, 22):
+        sc.tile_override[(tx, 4)] = 0x05
+        sc.tile_override[(tx, 11)] = 0x0A
+    for ty in range(5, 11):
+        sc.tile_override[(10, ty)] = 0x07
+        sc.tile_override[(21, ty)] = 0x08
+    sc.tile_override[(10, 4)] = 0x04
+    sc.tile_override[(21, 4)] = 0x06
+    sc.tile_override[(10, 11)] = 0x09
+    sc.tile_override[(21, 11)] = 0x0B
+
+    # Bottle shelves on left (cols 2..7) and right (cols 24..29) (rows 6, 10, 14)
+    BOTTLE_A = ["..11....","..11..11",".1221.11",".1231121",".1221131",".1221121","11111111","22222222"]
+    BOTTLE_B = ["...11...","11.11...","111221..","21132111","31122121","21122131","11111111","22222222"]
+    for sy in (7, 11, 15):
+        for tx in list(range(2, 8)) + list(range(24, 30)):
+            sc.stamp_tile_art(tx, sy, BOTTLE_A if (tx & 1) == 0 else BOTTLE_B)
+
+    # Rows 18..23: Rich oak tavern bar counter (Pal 2)
+    sc.set_pal_rect(0, 18, 32, 24, 2)
+    OAK_TOP   = ["11111111","33333333","22322222","22222222","11111111","12222221","12333321","12222221"]
+    OAK_PANEL = ["12222221","12111121","12122121","12123121","12122121","12111121","12222221","11111111"]
+    for tx in range(32):
+        sc.stamp_tile_art(tx, 18, OAK_TOP)
+        for ty in range(19, 24):
+            sc.stamp_tile_art(tx, ty, OAK_PANEL)
+
+    sc.draw_hud_frame()
+    sc.put_tile_text(2, 27, "TIME")
+    sc.put_tile_text(2, 26, "20S ")
+    sc.put_tile_text(9, 26, "SAV:00  MS:0 ")
+    sc.put_tile_text(9, 27, "SPARE CHARLIE")
+    sc.put_tile_text(2, 24, "BNS2")
+    sc.put_tile_text(8, 24, "CHARLIE'S BAR   ")
+    return sc
+
+
 # ============================================================================
 # RLE Compressor & Output
 # ============================================================================
@@ -1556,28 +1911,31 @@ def main():
     nt_title, fb0a = build_title_screen().build_nametable(pool0)
     nt_story, fb0b = build_story_screen().build_nametable(pool0)
     nt_summit, fb0c = build_summit_boss().build_nametable(pool0)
+    nt_resort, fb0d = build_resort_golf().build_nametable(pool0)
     chr0 = pack_chr_bank(pool0)
-    print(f"Bank 0 (Title+Story+Summit): {len(pool0):3d}/256 BG tiles (fallbacks={fb0a+fb0b+fb0c})")
-    assert fb0a == 0 and fb0b == 0 and fb0c == 0
+    print(f"Bank 0 (Title+Story+Summit+Resort): {len(pool0):3d}/256 BG tiles (fb={fb0a+fb0b+fb0c+fb0d})")
+    assert fb0a == 0 and fb0b == 0 and fb0c == 0 and fb0d == 0
 
     pool1 = list(shared_bg)
     nt_trillium, fb1a = build_trillium_lake().build_nametable(pool1)
     nt_clay, fb1b = build_clay_bonus().build_nametable(pool1)
+    nt_pub26, fb1c = build_pub26().build_nametable(pool1)
     chr1 = pack_chr_bank(pool1)
-    print(f"Bank 1 (Trillium+Clay):      {len(pool1):3d}/256 BG tiles (fallbacks={fb1a+fb1b})")
-    assert fb1a == 0 and fb1b == 0
+    print(f"Bank 1 (Trillium+Clay+Pub26):       {len(pool1):3d}/256 BG tiles (fb={fb1a+fb1b+fb1c})")
+    assert fb1a == 0 and fb1b == 0 and fb1c == 0
 
     pool2 = list(shared_bg)
-    nt_timberline, fb2 = build_timberline_lodge().build_nametable(pool2)
+    nt_timberline, fb2a = build_timberline_lodge().build_nametable(pool2)
+    nt_charlies, fb2b = build_charlies_bar().build_nametable(pool2)
     chr2 = pack_chr_bank(pool2)
-    print(f"Bank 2 (Timberline):         {len(pool2):3d}/256 BG tiles (fallbacks={fb2})")
-    assert fb2 == 0
+    print(f"Bank 2 (Timberline+Charlies):       {len(pool2):3d}/256 BG tiles (fb={fb2a+fb2b})")
+    assert fb2a == 0 and fb2b == 0
 
     pool3 = list(shared_bg)
     nt_ramona, fb3a = build_ramona_falls().build_nametable(pool3)
     ramona_count = len(pool3)
     nt_lostlake, fb3b = build_lost_lake_camp().build_nametable(pool3)
-    print(f"Bank 3 (Ramona+LostLk):      {len(pool3):3d}/256 BG tiles (Ramona={ramona_count}, +LostLake={len(pool3)-ramona_count}, fb={fb3a+fb3b})")
+    print(f"Bank 3 (Ramona+LostLk):             {len(pool3):3d}/256 BG tiles (Ramona={ramona_count}, +LostLake={len(pool3)-ramona_count}, fb={fb3a+fb3b})")
     assert fb3a == 0 and fb3b == 0
     chr3 = pack_chr_bank(pool3)
 
@@ -1585,19 +1943,22 @@ def main():
         with open(os.path.join(out_dir, f"chr{i}.bin"), "wb") as f:
             f.write(data)
 
-    rle_title = rle_encode(nt_title)
-    rle_story = rle_encode(nt_story)
-    rle_summit = rle_encode(nt_summit)
-    rle_trillium = rle_encode(nt_trillium)
-    rle_clay = rle_encode(nt_clay)
+    rle_title      = rle_encode(nt_title)
+    rle_story      = rle_encode(nt_story)
+    rle_summit     = rle_encode(nt_summit)
+    rle_resort     = rle_encode(nt_resort)
+    rle_trillium   = rle_encode(nt_trillium)
+    rle_clay       = rle_encode(nt_clay)
+    rle_pub26      = rle_encode(nt_pub26)
     rle_timberline = rle_encode(nt_timberline)
-    rle_ramona = rle_encode(nt_ramona)
-    rle_lostlake = rle_encode(nt_lostlake)
+    rle_charlies   = rle_encode(nt_charlies)
+    rle_ramona     = rle_encode(nt_ramona)
+    rle_lostlake   = rle_encode(nt_lostlake)
 
-    total_rle = (len(rle_title) + len(rle_story) + len(rle_summit) +
-                 len(rle_trillium) + len(rle_clay) + len(rle_timberline) +
-                 len(rle_ramona) + len(rle_lostlake))
-    print(f"RLE Nametables total: {total_rle} bytes")
+    total_rle = (len(rle_title) + len(rle_story) + len(rle_summit) + len(rle_resort) +
+                 len(rle_trillium) + len(rle_clay) + len(rle_pub26) + len(rle_timberline) +
+                 len(rle_charlies) + len(rle_ramona) + len(rle_lostlake))
+    print(f"RLE Nametables total: {total_rle} bytes (11 screens!)")
 
     header_parts = [
         "#ifndef SCREENS_DATA_H",
@@ -1609,11 +1970,17 @@ def main():
         "",
         fmt_c_array("nt_summit_rle", rle_summit),
         "",
+        fmt_c_array("nt_resort_rle", rle_resort),
+        "",
         fmt_c_array("nt_trillium_rle", rle_trillium),
         "",
         fmt_c_array("nt_clay_rle", rle_clay),
         "",
+        fmt_c_array("nt_pub26_rle", rle_pub26),
+        "",
         fmt_c_array("nt_timberline_rle", rle_timberline),
+        "",
+        fmt_c_array("nt_charlies_rle", rle_charlies),
         "",
         fmt_c_array("nt_ramona_rle", rle_ramona),
         "",

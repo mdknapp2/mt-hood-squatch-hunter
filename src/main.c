@@ -1,21 +1,14 @@
 /* ============================================================================
- * Mt. Hood 'Squatch Hunter — Story & Bonus Edition (NES CNROM Mapper 3)
+ * Mt. Hood 'Squatch Hunter — Wii U v6 Story & Bonus Parity Edition (NES CNROM)
  * Plays on original NES hardware + EverDrive + Nintendo Zapper (Port 2) + CRT
  * Also supports optional Controller 1 Gamepad Crosshair mode!
  *
- * Modes:
- *   - STORY HUNT: Full campy 80s PNW mystery climb up Mt. Hood with Ranger
- *     dispatches, 4 locations, 2 Clay-Shooting Bonus stages, and the
- *     Mt. Hood Summit Alpha 'Squatch Boss Duel + Victory Ending!
- *   - LOCATION SELECT: Jump straight into any of the 4 regular locations,
- *     the Clay Bonus stage, or the Mt. Hood Summit Boss Duel!
- *
- * Bonus Targets in Regular Hunts:
- *   - Rare Golden/Albino 'Squatch (+2000 pts, sparkle & chime)
- *   - Flying UFO / Cryptid Saucer (+1500 pts, alien warble)
- *   - Friendly Decoys: Hiker & Black Bear (-500 pts + Ranger scold)
- *   - Signature Stage Props: Buoy, Lodge Bell, Giant Pinecone, Camp Lantern
- *     (+1000 pts & +1 shell refill once per round!)
+ * Storyline ("The Case of the Knapp's Stolen GEM e4"):
+ *   Prologue -> Hole 18 GEM e4 Getaway Cutscene -> Mt. Hood Resort (Welches) ->
+ *   Bonus 1: Pub 26 Patio Heist -> Trillium Lake -> Timberline Lodge ->
+ *   Bonus 2: Charlie's Bar Heist -> Ramona Falls ->
+ *   Bonus 3: Huckleberry Clay Shoot -> Lost Lake Camp ->
+ *   Mt. Hood Summit Alpha 'Squatch Boss -> Epilogue!
  * ============================================================================ */
 
 #include "nes.h"
@@ -29,22 +22,23 @@
 #define ST_TITLE      0
 #define ST_LOC_SELECT 1
 #define ST_STORY      2
-#define ST_ROUND_INIT 3
-#define ST_WAVE_PLAY  4
-#define ST_WAVE_END   5
-#define ST_ROUND_END  6
-#define ST_CLAY_INIT  7
-#define ST_CLAY_PLAY  8
-#define ST_CLAY_END   9
-#define ST_BOSS_INIT  10
-#define ST_BOSS_PLAY  11
-#define ST_BOSS_END   12
-#define ST_RETRY      13
-#define ST_GAMEOVER   14
+#define ST_GETAWAY    3
+#define ST_ROUND_INIT 4
+#define ST_WAVE_PLAY  5
+#define ST_WAVE_END   6
+#define ST_ROUND_END  7
+#define ST_BONUS_INIT 8
+#define ST_BONUS_PLAY 9
+#define ST_BONUS_END  10
+#define ST_BOSS_INIT  11
+#define ST_BOSS_PLAY  12
+#define ST_BOSS_END   13
+#define ST_RETRY      14
+#define ST_GAMEOVER   15
 
 /* Sasquatch states */
 #define SQ_OFF     0
-#define SQ_WAIT    1  /* Brief hold-back behind bushes while decoy enters first */
+#define SQ_WAIT    1
 #define SQ_EMERGE  2
 #define SQ_ROAM    3
 #define SQ_LOOK    4
@@ -53,22 +47,41 @@
 #define SQ_FALL    7
 #define SQ_GONE    8
 
-/* Location IDs */
-#define LOC_TRILLIUM   0
-#define LOC_TIMBERLINE 1
-#define LOC_RAMONA     2
-#define LOC_LOSTLAKE   3
-#define NUM_LOCATIONS  4
+/* 5 Mt. Hood Tour Locations */
+#define LOC_RESORT     0
+#define LOC_TRILLIUM   1
+#define LOC_TIMBERLINE 2
+#define LOC_RAMONA     3
+#define LOC_LOSTLAKE   4
+#define NUM_LOCATIONS  5
 
-/* Story scene IDs */
-#define SCENE_INTRO        0
-#define SCENE_TIMBERLINE   1
-#define SCENE_RAMONA       2
-#define SCENE_LOSTLAKE     3
-#define SCENE_SUMMIT       4
-#define SCENE_VICTORY      5
+/* 3 Wii U Bonus Stages */
+#define BONUS_PUB26    0
+#define BONUS_CHARLIES 1
+#define BONUS_BERRY    2
 
-/* Shared BG tile constants matching tools/gen_assets.py */
+/* Bonus target kinds */
+#define BT_BEER_SQ     0
+#define BT_BEER_GOLD   1
+#define BT_SNACK       2  /* Pizza at Pub 26, Pretzel at Charlie's Bar */
+#define BT_STAFF       3  /* Friendly Server / Charlie (-500!) */
+#define BT_CLAY_BERRY  4  /* Purple Huckleberry Clay Disc */
+#define BT_CLAY_PIE    5  /* Fast Golden Pie Tin */
+
+/* 10 Wii U Story Scenes */
+#define STORY_INTRO      0
+#define STORY_PUB26      1
+#define STORY_TRILLIUM   2
+#define STORY_TIMBERLINE 3
+#define STORY_CHARLIES   4
+#define STORY_RAMONA     5
+#define STORY_BERRY      6
+#define STORY_LOSTLAKE   7
+#define STORY_SUMMIT     8
+#define STORY_ENDING     9
+#define NUM_STORIES      10
+
+/* Shared BG tile constants */
 #define T_BLACK      0x01
 #define T_BOX_TL     0x04
 #define T_BOX_T      0x05
@@ -128,9 +141,20 @@
 #define SPR_PROP_CONE0   0xE5
 #define SPR_PROP_LANTERN 0xE9
 #define SPR_BOSS_CROWN   0xED
-#define SPR_PROP_CONE1   0xF0
 #define SPR_CROSS_X      0xF4
 #define SPR_PLUS1        0xF5
+/* Wii U v6 parity sprites packed in unused gaps */
+#define SPR_GEM_R0       0x1C
+#define SPR_GEM_R1       0x2C
+#define SPR_GEM_R2       0x3C
+#define SPR_PIZZA        0x4C
+#define SPR_PRETZEL      0x5C
+#define SPR_BEER         0x6C
+#define SPR_BERRY_CLAY   0x6E
+#define SPR_PIE_TIN      0x7C
+#define SPR_GOLF_FLAG    0x8C
+#define SPR_BARTENDER    0xA9
+#define SPR_GEM_SQ       0xF6
 
 /* Score popup codes */
 #define POP_500     0
@@ -142,180 +166,183 @@
 #define POP_NEG500  6
 
 /* ============================================================================
- * Palettes (NES Hardware NTSC — strictly avoids forbidden $0D!)
+ * Palettes (NTSC Hardware Safe — zero forbidden $0D!)
  * ============================================================================ */
 
 static const unsigned char pal_title[32] = {
-    /* BG 0: Mt. Hood night crest */   0x0F, 0x11, 0x21, 0x30,
-    /* BG 1: Evergreen pines */        0x0F, 0x0A, 0x1A, 0x2A,
-    /* BG 2: Gold/amber title box */   0x0F, 0x0F, 0x27, 0x38,
-    /* BG 3: Crisp menu text */        0x0F, 0x0F, 0x27, 0x30,
-    /* SP 0: White hitbox / Gold FX */ 0x0F, 0x0F, 0x27, 0x30,
-    /* SP 1: Brown Sasquatch */        0x0F, 0x07, 0x17, 0x37,
-    /* SP 2: Silverback / Alpha */     0x0F, 0x0F, 0x1C, 0x30,
-    /* SP 3: Forest Ranger / Flame */  0x0F, 0x0A, 0x16, 0x37,
+    0x0F, 0x11, 0x21, 0x30,  /* BG0: Mt. Hood night crest */
+    0x0F, 0x0A, 0x1A, 0x2A,  /* BG1: Evergreen pines */
+    0x0F, 0x0F, 0x27, 0x38,  /* BG2: Gold/amber title box */
+    0x0F, 0x0F, 0x27, 0x30,  /* BG3: Crisp menu text */
+    0x0F, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Gold / Beer / Pie */
+    0x0F, 0x07, 0x17, 0x37,  /* SP1: Brown Sasquatch */
+    0x0F, 0x0F, 0x1C, 0x30,  /* SP2: Silverback / Alpha / Berry */
+    0x0F, 0x0F, 0x16, 0x30,  /* SP3: Red & White GEM e4 / Ranger */
 };
 
 static const unsigned char pal_locations[NUM_LOCATIONS][32] = {
-    /* 0: TRILLIUM LAKE (Dawn Mist) */
+    /* 0: MT. HOOD OREGON RESORT (Welches Golf — Hole 18!) */
     {
-        0x21, 0x11, 0x37, 0x30,  /* BG0: Dawn Mt. Hood alpenglow */
-        0x21, 0x09, 0x1A, 0x2A,  /* BG1: Douglas firs & reeds */
-        0x21, 0x02, 0x12, 0x30,  /* BG2: Trillium Lake & reflection */
-        0x21, 0x0F, 0x27, 0x30,  /* BG3: Dock & HUD */
-        0x21, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Golden / Sparkle */
-        0x21, 0x07, 0x17, 0x37,  /* SP1: Brown Sasquatch / Pinecone */
-        0x21, 0x0F, 0x00, 0x20,  /* SP2: Silverback / Black Bear / UFO */
-        0x21, 0x0A, 0x16, 0x37,  /* SP3: Ranger / Hiker / Buoy / Alert */
-    },
-    /* 1: TIMBERLINE LODGE (Crisp Alpine Day) */
-    {
-        0x22, 0x11, 0x2C, 0x30,  /* BG0: Snowy Mt. Hood & drifts */
-        0x22, 0x0A, 0x1A, 0x30,  /* BG1: Snow-dusted alpine pines */
-        0x22, 0x07, 0x17, 0x28,  /* BG2: Timberline Lodge & warm glow */
+        0x22, 0x11, 0x2C, 0x30,  /* BG0: Sunny Welches sky & Mt. Hood */
+        0x22, 0x0A, 0x1A, 0x2A,  /* BG1: Striped emerald golf fairway & pines */
+        0x22, 0x07, 0x27, 0x38,  /* BG2: Sand bunker & Hole 18 tee sign */
         0x22, 0x0F, 0x27, 0x30,  /* BG3: HUD */
+        0x22, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Golden / Sparkle */
+        0x22, 0x07, 0x17, 0x37,  /* SP1: Brown Sasquatch */
+        0x22, 0x0F, 0x00, 0x20,  /* SP2: Silverback / Bear / UFO */
+        0x22, 0x0F, 0x16, 0x30,  /* SP3: Red & White GEM e4 / Flag / Hiker! */
+    },
+    /* 1: TRILLIUM LAKE (Dawn Mist) */
+    {
+        0x21, 0x11, 0x37, 0x30,
+        0x21, 0x09, 0x1A, 0x2A,
+        0x21, 0x02, 0x12, 0x30,
+        0x21, 0x0F, 0x27, 0x30,
+        0x21, 0x0F, 0x27, 0x30,
+        0x21, 0x07, 0x17, 0x37,
+        0x21, 0x0F, 0x00, 0x20,
+        0x21, 0x0A, 0x16, 0x37,
+    },
+    /* 2: TIMBERLINE LODGE (Crisp Alpine Day) */
+    {
+        0x22, 0x11, 0x2C, 0x30,
+        0x22, 0x0A, 0x1A, 0x30,
+        0x22, 0x07, 0x17, 0x28,
+        0x22, 0x0F, 0x27, 0x30,
         0x22, 0x0F, 0x27, 0x30,
         0x22, 0x07, 0x17, 0x37,
         0x22, 0x0F, 0x00, 0x20,
         0x22, 0x0A, 0x16, 0x37,
     },
-    /* 2: RAMONA FALLS (Lush Emerald Forest) */
+    /* 3: RAMONA FALLS (Lush Emerald Forest) */
     {
-        0x1C, 0x0F, 0x00, 0x10,  /* BG0: Basalt canyon cliffs */
-        0x1C, 0x0A, 0x1A, 0x2A,  /* BG1: Lush evergreens & giant ferns */
-        0x1C, 0x11, 0x2C, 0x30,  /* BG2: Ramona Falls whitewater */
-        0x1C, 0x0F, 0x27, 0x30,  /* BG3: HUD */
+        0x1C, 0x0F, 0x00, 0x10,
+        0x1C, 0x0A, 0x1A, 0x2A,
+        0x1C, 0x11, 0x2C, 0x30,
+        0x1C, 0x0F, 0x27, 0x30,
         0x1C, 0x0F, 0x27, 0x30,
         0x1C, 0x07, 0x17, 0x37,
         0x1C, 0x0F, 0x00, 0x20,
         0x1C, 0x0A, 0x16, 0x37,
     },
-    /* 3: LOST LAKE CAMP (Moonlit Twilight) */
+    /* 4: LOST LAKE CAMP (Moonlit Twilight) */
     {
-        0x02, 0x01, 0x11, 0x30,  /* BG0: Starry twilight Mt. Hood & moon */
-        0x02, 0x0F, 0x0A, 0x1A,  /* BG1: Silhouetted night pines */
-        0x02, 0x07, 0x16, 0x28,  /* BG2: Glowing tent & campfire */
-        0x02, 0x0F, 0x27, 0x30,  /* BG3: HUD */
+        0x02, 0x01, 0x11, 0x30,
+        0x02, 0x0F, 0x0A, 0x1A,
+        0x02, 0x07, 0x16, 0x28,
+        0x02, 0x0F, 0x27, 0x30,
         0x02, 0x0F, 0x27, 0x30,
         0x02, 0x07, 0x17, 0x37,
-        0x02, 0x0F, 0x10, 0x30,  /* SP2: Moonlit frost Sasquatch / Bear */
+        0x02, 0x0F, 0x10, 0x30,
         0x02, 0x0A, 0x16, 0x37,
     },
 };
 
-static const unsigned char pal_clay[2][32] = {
-    /* 0: Clay Bonus 1 — Sunset Timberline Ridge */
+static const unsigned char pal_bonus[3][32] = {
+    /* 0: PUB 26 WELCHES (Sunset Hwy 26 Covered Cedar Patio) */
     {
-        0x04, 0x15, 0x27, 0x30,  /* BG0: Sunset violet/amber Mt. Hood */
-        0x04, 0x0F, 0x0A, 0x1A,  /* BG1: Silhouetted twilight ridge pines */
+        0x04, 0x15, 0x27, 0x30,  /* BG0: Sunset violet/alpenglow Mt. Hood */
+        0x04, 0x0F, 0x0A, 0x1A,  /* BG1: Highway 26 pines */
+        0x04, 0x07, 0x17, 0x38,  /* BG2: Warm cedar pergola, bulbs & bar */
+        0x04, 0x0F, 0x27, 0x30,  /* BG3: HUD */
+        0x04, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Golden / Beer pint */
+        0x04, 0x07, 0x17, 0x37,  /* SP1: Brown Beer-'Squatch */
+        0x04, 0x0F, 0x16, 0x38,  /* SP2: Pepperoni Pizza Slice! */
+        0x04, 0x0A, 0x1A, 0x30,  /* SP3: Green-Apron Pub 26 Server! */
+    },
+    /* 1: CHARLIE'S BAR (Government Camp Cozy Oak Tavern) */
+    {
+        0x07, 0x11, 0x21, 0x30,  /* BG0: Framed Mt. Hood painting */
+        0x07, 0x0F, 0x0A, 0x1A,  /* BG1: Accent */
+        0x07, 0x0F, 0x17, 0x38,  /* BG2: Cozy timber walls, oak bar & lamps */
+        0x07, 0x0F, 0x27, 0x30,  /* BG3: HUD */
+        0x07, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Golden / Beer pint */
+        0x07, 0x07, 0x17, 0x37,  /* SP1: Brown Beer-'Squatch / Pretzel */
+        0x07, 0x0F, 0x27, 0x38,  /* SP2: Salted Pretzel! */
+        0x07, 0x0F, 0x16, 0x30,  /* SP3: Friendly Charlie the Bartender! */
+    },
+    /* 2: HUCKLEBERRY CLAY SHOOT (Ramona Sunset Range!) */
+    {
+        0x04, 0x15, 0x27, 0x30,  /* BG0: Sunset violet Mt. Hood range */
+        0x04, 0x0F, 0x0A, 0x1A,  /* BG1: Ridge pines */
         0x04, 0x0F, 0x27, 0x38,  /* BG2: Accent */
         0x04, 0x0F, 0x27, 0x30,  /* BG3: HUD */
-        0x04, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Golden popup */
-        0x04, 0x07, 0x17, 0x37,  /* SP1: Flying Pinecone */
-        0x04, 0x0F, 0x1C, 0x3C,  /* SP2: Glowing Cryptid UFO */
-        0x04, 0x0A, 0x16, 0x37,  /* SP3: Burst / Ranger */
-    },
-    /* 1: Clay Bonus 2 — Night Crater Sky */
-    {
-        0x0F, 0x01, 0x11, 0x30,  /* BG0: Starry deep crater sky & peak */
-        0x0F, 0x0F, 0x0A, 0x1A,  /* BG1: Moonlit pines */
-        0x0F, 0x0F, 0x2C, 0x30,  /* BG2: Accent */
-        0x0F, 0x0F, 0x27, 0x30,  /* BG3: HUD */
-        0x0F, 0x0F, 0x27, 0x30,
-        0x0F, 0x07, 0x17, 0x37,
-        0x0F, 0x0F, 0x2A, 0x3C,  /* SP2: Neon Emerald UFO Armada */
-        0x0F, 0x0A, 0x16, 0x37,
+        0x04, 0x0F, 0x27, 0x30,  /* SP0: White hitbox / Golden Pie Tin! */
+        0x04, 0x0F, 0x14, 0x34,  /* SP1: Purple Huckleberry Clay Disc! */
+        0x04, 0x0F, 0x28, 0x30,  /* SP2: Gleaming Golden Pie Tin! */
+        0x04, 0x0A, 0x16, 0x37,  /* SP3: Burst */
     },
 };
 
 static const unsigned char pal_summit[32] = {
-    /* BG 0: Stormy blizzard Mt. Hood peak */ 0x01, 0x0F, 0x21, 0x30,
-    /* BG 1: Snow-capped rocky summit crags*/ 0x01, 0x0F, 0x00, 0x30,
-    /* BG 2: Blizzard accents */              0x01, 0x0F, 0x27, 0x30,
-    /* BG 3: Summit HUD (crimson hearts/HP)*/ 0x01, 0x0F, 0x16, 0x30,
-    /* SP 0: White hitbox / Snowballs */      0x01, 0x0F, 0x21, 0x30,
-    /* SP 1: Alpha 'Squatch (Glacier Yeti) */ 0x01, 0x0F, 0x1C, 0x30,
-    /* SP 2: Alpha Hit Flash (Crimson) */     0x01, 0x0F, 0x16, 0x30,
-    /* SP 3: Ranger / Gold Sparkle */         0x01, 0x0A, 0x27, 0x37,
+    0x01, 0x0F, 0x21, 0x30,
+    0x01, 0x0F, 0x00, 0x30,
+    0x01, 0x0F, 0x27, 0x30,
+    0x01, 0x0F, 0x16, 0x30,
+    0x01, 0x0F, 0x21, 0x30,
+    0x01, 0x0F, 0x1C, 0x30,
+    0x01, 0x0F, 0x16, 0x30,
+    0x01, 0x0A, 0x27, 0x37,
 };
 
-static const unsigned char loc_chr_bank[NUM_LOCATIONS] = { 1, 2, 3, 3 };
+static const unsigned char loc_chr_bank[NUM_LOCATIONS] = { 0, 1, 2, 3, 3 };
 static const unsigned char * const loc_nametables[NUM_LOCATIONS] = {
+    nt_resort_rle,
     nt_trillium_rle,
     nt_timberline_rle,
     nt_ramona_rle,
     nt_lostlake_rle,
 };
 static const char * const loc_names[NUM_LOCATIONS] = {
+    "MT. HOOD RESORT ",
     "TRILLIUM LAKE   ",
     "TIMBERLINE LODGE",
     "RAMONA FALLS    ",
     "LOST LAKE CAMP  ",
 };
 static const char * const loc_subtitles[NUM_LOCATIONS] = {
+    "WELCHES HOLE 18",
     "DAWN MIST",
     "ALPINE SNOW",
     "EMERALD FALLS",
     "MOONLIT CAMP",
 };
 
-/* Signature interactive prop config per location */
-static const unsigned char prop_x_tbl[NUM_LOCATIONS]   = { 184, 114,  52,  76 };
-static const unsigned char prop_y_tbl[NUM_LOCATIONS]   = { 126, 112,  68, 144 };
+/* Signature interactive stage props (1 per location) */
+static const unsigned char prop_x_tbl[NUM_LOCATIONS]   = { 112, 184, 114,  52,  76 };
+static const unsigned char prop_y_tbl[NUM_LOCATIONS]   = { 112, 126, 112,  68, 144 };
 static const unsigned char prop_spr_tbl[NUM_LOCATIONS] = {
-    SPR_PROP_BUOY, SPR_PROP_BELL, SPR_PROP_CONE0, SPR_PROP_LANTERN
+    SPR_GOLF_FLAG, SPR_PROP_BUOY, SPR_PROP_BELL, SPR_PROP_CONE0, SPR_PROP_LANTERN
 };
 static const unsigned char prop_pal_tbl[NUM_LOCATIONS] = {
-    OAM_PAL3, OAM_PAL0, OAM_PAL1, OAM_PAL0
+    OAM_PAL3, OAM_PAL3, OAM_PAL0, OAM_PAL1, OAM_PAL0
 };
 
-/* Story dispatch text (6 scenes x 4 lines, max 21 chars per line for x=9..29!) */
-static const char * const story_headers[6] = {
-    "RANGER FIELD DISPATCH",
-    "TRAIL UPDATE: STAGE 2",
-    "TRAIL UPDATE: STAGE 3",
-    "TRAIL UPDATE: STAGE 4",
-    "ALERT: SUMMIT PEAK!  ",
-    "MT. HOOD IS SAFE!    ",
+/* 10 Wii U v6 Story Cards ("The Case of the Knapp's Stolen GEM e4") */
+static const char * const story_headers[NUM_STORIES] = {
+    "PROLOGUE: WELCHES!   ",
+    "BONUS 1: PUB 26 HEIST",
+    "CHAPTER 2: UP HWY 26 ",
+    "CHAPTER 3: SNOW TRAIL",
+    "BONUS 2: CHARLIE'S   ",
+    "CHAPTER 4: CUT OFF!  ",
+    "BONUS 3: HUCKLEBERRY ",
+    "CHAPTER 5: LAST CAMP ",
+    "FINALE: SUMMIT PEAK! ",
+    "EPILOGUE: MT. HOOD!  ",
 };
 
-static const char * const story_lines[6][4] = {
-    { /* 0: Intro */
-        "GIANT TRACKS AND UFO",
-        "LIGHTS SPOTTED NEAR",
-        "TRILLIUM LAKE! GRAB",
-        "YOUR ZAPPER, HUNTER!",
-    },
-    { /* 1: Before Timberline Lodge */
-        "NICE SHOOTIN'! BIG",
-        "PRINTS LEAD UPHILL",
-        "TO TIMBERLINE LODGE!",
-        "WATCH FOR THE BELL!",
-    },
-    { /* 2: After Clay Bonus 1 -> Ramona Falls */
-        "THOSE WEREN'T BIRDS!",
-        "THE CRYPTID TRAIL",
-        "HEADS DEEP INTO",
-        "RAMONA FALLS CANYON!",
-    },
-    { /* 3: Before Lost Lake Camp */
-        "EERIE SAUCERS OVER",
-        "LOST LAKE CAMP! HOLD",
-        "YOUR FIRE ON HIKERS",
-        "AND BLACK BEARS!",
-    },
-    { /* 4: After Clay Bonus 2 -> Summit Boss */
-        "ALL TRACKS LEAD TO",
-        "THE SUMMIT! IT'S THE",
-        "ALPHA 'SQUATCH! BLAST",
-        "HIS SNOWBALLS MIDAIR!",
-    },
-    { /* 5: Victory Ending */
-        "THE ALPHA 'SQUATCH",
-        "RETREATS INTO LEGEND!",
-        "MT. HOOD THANKS YOU,",
-        "ACE CRYPTID HUNTER!",
-    },
+static const char * const story_lines[NUM_STORIES][4] = {
+    { "HOLE 18 AT MT. HOOD",   "RESORT! A 'SQUATCH",   "SWIPED THE KNAPP'S",   "RED & WHITE GEM E4!" },
+    { "HE PARKED THE GEM E4",  "AT PUB 26 FOR COLD",    "PINTS! SAVE THE BEER", "AND SPARE THE STAFF!" },
+    { "DAWN AT TRILLIUM",      "LAKE. TIRE TRACKS",     "AND GIANT FOOTPRINTS", "LEAD PAST THE DOCK!" },
+    { "GIANT PRINTS BY",       "TIMBERLINE LODGE!",     "HE'S HEADED STRAIGHT", "TO GOVERNMENT CAMP." },
+    { "THE 'SQUATCH SLIPPED",  "INTO CHARLIE'S BAR",    "FOR A COLD PINT!",     "SAVE BEER! SPARE HIM!" },
+    { "THIRSTY & GRUMPY, HE",  "BOLTED DOWN TRAIL TO",  "RAMONA FALLS.",        "FOLLOW THE MIST!" },
+    { "FLYING HUCKLEBERRY",    "CLAYS AND PIE TINS!",   "BLAST 10+ IN 20 SEC",  "FOR +5000 BONUS!" },
+    { "MOONLIGHT AT LOST",     "LAKE. HIKERS SAW THE",  "ALPHA CLAN GATHERING", "BY THE EMBERS!" },
+    { "TOP OF MT. HOOD! THE",  "ALPHA 'SQUATCH HAS",    "KNAPP'S GEM E4!",      "SHOOT HIS SNOWBALLS!" },
+    { "KNAPP'S GEM E4 IS",     "HOME! DRINKS ON US",    "AT CHARLIE'S! WAIT..", "WHO TOOK THE KEYS?" },
 };
 
 /* ============================================================================
@@ -324,12 +351,12 @@ static const char * const story_lines[6][4] = {
 
 typedef struct {
     unsigned char state;
-    unsigned char kind;       /* 0=Brown, 1=Silverback, 2=Golden/Albino! */
+    unsigned char kind;       /* 0=Brown, 1=Silverback, 2=Golden */
     unsigned char x;
     unsigned char y;
     signed char   vx;
     signed char   vy;
-    unsigned char dir;        /* 0=right, 1=left */
+    unsigned char dir;
     unsigned char anim;
     unsigned char timer;
     unsigned char sub_timer;
@@ -341,7 +368,7 @@ typedef struct {
 } Squatch;
 
 typedef struct {
-    unsigned char active;     /* 0=off, 1=flying, 2=hit burst */
+    unsigned char active;
     unsigned char x;
     unsigned char y;
     signed char   vx;
@@ -353,8 +380,8 @@ typedef struct {
 } UfoBonus;
 
 typedef struct {
-    unsigned char active;     /* 0=off, 1=walking, 2=scolded! */
-    unsigned char kind;       /* 0=Hiker (16x24), 1=Black Bear (24x16) */
+    unsigned char active;
+    unsigned char kind;
     unsigned char x;
     unsigned char y;
     signed char   vx;
@@ -365,89 +392,97 @@ typedef struct {
 } Decoy;
 
 typedef struct {
-    unsigned char active;     /* 1=visible & shootable */
-    unsigned char shot;       /* 1=already claimed this round */
+    unsigned char active;
+    unsigned char shot;
     unsigned char x;
     unsigned char y;
     unsigned char pop_timer;
 } StageProp;
 
 typedef struct {
-    unsigned char active;     /* 0=off, 1=flying, 2=hit burst, 3=missed */
-    unsigned char kind;       /* 0=Pinecone (+500), 1=UFO (+1000) */
+    unsigned char active;     /* 0=off, 1=live, 2=popping */
+    unsigned char kind;       /* BT_* */
     unsigned char x;
     unsigned char y;
     signed char   vx;
     signed char   vy;
+    unsigned char dir;
     unsigned char anim;
     unsigned char grav_cnt;
-    unsigned char slot_idx;
     unsigned char pop_timer;
     unsigned char pop_x;
     unsigned char pop_y;
-} ClayTarget;
+    unsigned char pop_code;
+} BonusTarget;
 
 typedef struct {
-    unsigned char active;     /* 0=off, 1=incoming, 2=shattered burst */
+    unsigned char active;
     unsigned char x;
     unsigned char y;
     signed char   vx;
     signed char   vy;
-    unsigned char age;        /* Grows from 8x8 -> 16x16; hits player at age>=68! */
+    unsigned char age;
     unsigned char pop_timer;
 } Snowball;
 
-static Squatch    sq[2];
-static UfoBonus   ufo;
-static Decoy      decoy;
-static StageProp  prop;
-static ClayTarget clay[2];
-static Snowball   snow[2];
+static Squatch     sq[2];
+static UfoBonus    ufo;
+static Decoy       decoy;
+static StageProp   prop;
+static BonusTarget bt[2];
+static Snowball    snow[2];
 
-static unsigned char game_mode;       /* MODE_STORY or MODE_FREE */
+static unsigned char game_mode;
 static unsigned char game_state;
-static unsigned char story_scene;     /* 0..5 */
-static unsigned char story_stage;     /* 0=Loc0, 1=Loc1, 2=Clay1, 3=Loc2, 4=Loc3, 5=Clay2, 6=Boss */
-static unsigned char clay_variant;    /* 0=Sunset Ridge, 1=Night Crater */
-static unsigned char retry_target;    /* State to retry: ST_ROUND_INIT or ST_BOSS_INIT */
+static unsigned char story_scene;
+static unsigned char bonus_id;        /* 0=Pub26, 1=Charlie's, 2=Huckleberry Clay */
+static unsigned char retry_target;
 
 static unsigned char menu_cursor;
-static unsigned char ctrl_mode;       /* 0=ZAPPER, 1=GAMEPAD */
-static unsigned char two_squatch;     /* 0=1-squatch, 1=2-squatch (Free Hunt) */
-static unsigned char cur_loc;         /* 0..3 */
-static unsigned char round_num;       /* 1..99 */
-static unsigned char round_targets;   /* 6 in Story Hunt, 10 in Free Hunt */
+static unsigned char ctrl_mode;
+static unsigned char two_squatch;
+static unsigned char cur_loc;
+static unsigned char round_num;
+static unsigned char round_targets;
 static unsigned char wave_idx;
-static unsigned char shots_left;      /* 0..3 */
-static unsigned char hits_arr[10];    /* 0=pending, 1=hit, 2=miss */
+static unsigned char shots_left;
+static unsigned char hits_arr[10];
 static unsigned char round_hits;
 static unsigned char round_quota;
-static unsigned char wave_result;     /* 0=missed, 1=got 1+, 2=scolded decoy */
+static unsigned char wave_result;
 static unsigned char decoy_scolded;
 static unsigned char golden_seen;
 static unsigned char popup_y;
 static unsigned char state_timer;
 static unsigned char oam_idx;
 
+/* Bonus Stage (20 sec countdown) & Getaway cutscene state */
+static unsigned char bonus_sub;
+static unsigned char bonus_sec;
+static unsigned char bonus_saved;
+static unsigned char bonus_missed;
+static unsigned char bonus_spawn_cd;
+static unsigned char bonus_shot_cd;
+static unsigned char cut_timer;
+static unsigned char cut_cart_x;
+
 /* Summit Boss state */
-static unsigned char boss_hp;         /* 10 down to 0 */
-static unsigned char player_hearts;   /* 3 down to 0 */
-static unsigned char boss_state;      /* 0=hidden, 1=peek/move, 2=throw, 3=hitstun, 4=defeated */
-static unsigned char boss_crag;       /* 0=left, 1=center, 2=right */
+static unsigned char boss_hp;
+static unsigned char player_hearts;
+static unsigned char boss_state;
+static unsigned char boss_crag;
 static unsigned char boss_x;
 static unsigned char boss_y;
 static signed char   boss_vx;
 static unsigned char boss_dir;
 static unsigned char boss_timer;
 static unsigned char boss_hit_flash;
-static unsigned char boss_cooldown;   /* Snappy shot cooldown */
-static unsigned char hurt_flash;      /* Red sky warning when Ranger takes a snowball */
+static unsigned char boss_cooldown;
+static unsigned char hurt_flash;
 
-/* Crosshair coordinates for optional Gamepad mode */
+/* Crosshair & Input */
 static unsigned char cross_x;
 static unsigned char cross_y;
-
-/* Input state */
 static unsigned char pad_curr;
 static unsigned char pad_prev;
 static unsigned char pad_new;
@@ -464,7 +499,6 @@ static unsigned char score_d[6];
 static unsigned char hi_score_d[6];
 static unsigned char stage_start_score_d[6];
 
-/* Fast 16-bit LFSR RNG */
 static unsigned int rng_seed = 0x5A3D;
 
 static unsigned char rand8(void) {
@@ -475,7 +509,7 @@ static unsigned char rand8(void) {
 }
 
 /* ============================================================================
- * Helpers: ASCII -> Tile Index, Score Math, VRAM Queue, OAM Sprites
+ * Core Helpers (Compact 6502-friendly)
  * ============================================================================ */
 
 static unsigned char char_to_tile(char c) {
@@ -490,21 +524,24 @@ static unsigned char char_to_tile(char c) {
     if (c == '/') return 0x1F;
     if (c == '=') return 0x3A;
     if (c == '+') return T_PLUS;
-    if (c == '[') return 0x3D;
-    if (c == ']') return 0x3E;
     if (c == '?') return T_QUEST;
     if (c == ',') return T_COMMA;
+    if (c == '&') return T_PLUS;
     return T_BLACK;
 }
 
-static void save_stage_score(void) {
-    unsigned char i;
-    for (i = 0; i < 6; i++) stage_start_score_d[i] = score_d[i];
+static unsigned char hit_rect(unsigned char cx, unsigned char cy,
+                              unsigned char x, unsigned char y,
+                              unsigned char w, unsigned char h) {
+    unsigned char x0 = (x > 4) ? (unsigned char)(x - 4) : 0;
+    unsigned char y0 = (y > 4) ? (unsigned char)(y - 4) : 0;
+    return (cx >= x0 && cx <= (unsigned char)(x + w) &&
+            cy >= y0 && cy <= (unsigned char)(y + h));
 }
 
-static void restore_stage_score(void) {
+static void copy_score(unsigned char *dst, const unsigned char *src) {
     unsigned char i;
-    for (i = 0; i < 6; i++) score_d[i] = stage_start_score_d[i];
+    for (i = 0; i < 6; i++) dst[i] = src[i];
 }
 
 static void add_score_hundreds(unsigned char hundreds) {
@@ -513,29 +550,19 @@ static void add_score_hundreds(unsigned char hundreds) {
     while (i >= 0 && carry > 0) {
         unsigned char sum = (unsigned char)(score_d[i] + carry);
         carry = 0;
-        while (sum >= 10) {
-            sum -= 10;
-            carry++;
-        }
+        while (sum >= 10) { sum -= 10; carry++; }
         score_d[i] = sum;
         i--;
     }
     for (i = 0; i < 6; i++) {
-        if (score_d[i] > hi_score_d[i]) {
-            unsigned char k;
-            for (k = 0; k < 6; k++) hi_score_d[k] = score_d[k];
-            break;
-        } else if (score_d[i] < hi_score_d[i]) {
-            break;
-        }
+        if (score_d[i] > hi_score_d[i]) { copy_score(hi_score_d, score_d); break; }
+        else if (score_d[i] < hi_score_d[i]) break;
     }
 }
 
 static void sub_score_hundreds(unsigned char hundreds) {
-    /* Pure BCD subtract hundreds*100 from score_d[0..3], clamping at 000000 */
     unsigned char borrow = hundreds;
     signed char i;
-    /* Quick check if score < hundreds*100 */
     if (score_d[0] == 0 && score_d[1] == 0 && score_d[2] == 0 && score_d[3] <= borrow) {
         score_d[3] = 0;
         return;
@@ -552,35 +579,25 @@ static void sub_score_hundreds(unsigned char hundreds) {
 }
 
 static void vq_begin(unsigned int addr, unsigned char len) {
-    if (vram_buf_len + 3 + len >= 96) {
-        wait_vblank();
-    }
+    if (vram_buf_len + 3 + len >= 96) wait_vblank();
     vram_buf[vram_buf_len++] = (unsigned char)(addr >> 8);
     vram_buf[vram_buf_len++] = (unsigned char)(addr & 0xFF);
     vram_buf[vram_buf_len++] = len;
 }
 
 static void vq_put_tile(unsigned char tx, unsigned char ty, unsigned char tile) {
-    unsigned int addr = 0x2000 + ((unsigned int)ty << 5) + tx;
-    vq_begin(addr, 1);
+    vq_begin(0x2000 + ((unsigned int)ty << 5) + tx, 1);
     vram_buf[vram_buf_len++] = tile;
 }
 
 static void vq_put_text(unsigned char tx, unsigned char ty, const char *s) {
-    unsigned char len = 0;
-    unsigned int addr = 0x2000 + ((unsigned int)ty << 5) + tx;
+    unsigned char len = 0, i;
     while (s[len] != '\0') len++;
     if (len == 0) return;
-    vq_begin(addr, len);
-    {
-        unsigned char i;
-        for (i = 0; i < len; i++) {
-            vram_buf[vram_buf_len++] = char_to_tile(s[i]);
-        }
-    }
+    vq_begin(0x2000 + ((unsigned int)ty << 5) + tx, len);
+    for (i = 0; i < len; i++) vram_buf[vram_buf_len++] = char_to_tile(s[i]);
 }
 
-/* Direct PPU writes ONLY while ppu_off()! */
 static void ppu_set_addr(unsigned int addr) {
     volatile unsigned char dummy = *(volatile unsigned char *)0x2002;
     (void)dummy;
@@ -589,11 +606,14 @@ static void ppu_set_addr(unsigned int addr) {
 }
 
 static void ppu_write_text_off(unsigned char tx, unsigned char ty, const char *s) {
-    unsigned int addr = 0x2000 + ((unsigned int)ty << 5) + tx;
-    ppu_set_addr(addr);
-    while (*s) {
-        *(volatile unsigned char *)0x2007 = char_to_tile(*s++);
-    }
+    ppu_set_addr(0x2000 + ((unsigned int)ty << 5) + tx);
+    while (*s) *(volatile unsigned char *)0x2007 = char_to_tile(*s++);
+}
+
+static void ppu_write_score_off(unsigned char tx, unsigned char ty, const unsigned char *sc) {
+    unsigned char i;
+    ppu_set_addr(0x2000 + ((unsigned int)ty << 5) + tx);
+    for (i = 0; i < 6; i++) *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + sc[i]);
 }
 
 static void ppu_write_box_off(unsigned char x0, unsigned char y0, unsigned char w, unsigned char h) {
@@ -613,12 +633,9 @@ static void ppu_write_box_off(unsigned char x0, unsigned char y0, unsigned char 
             *(volatile unsigned char *)0x2007 = t;
         }
     }
-    /* Set attribute palette 3 for banner rows 4..11, cols 4..27 */
     for (y = 1; y <= 2; y++) {
         ppu_set_addr(0x23C0 + (y << 3) + 1);
-        for (x = 1; x <= 6; x++) {
-            *(volatile unsigned char *)0x2007 = 0xFF;
-        }
+        for (x = 1; x <= 6; x++) *(volatile unsigned char *)0x2007 = 0xFF;
     }
 }
 
@@ -630,10 +647,7 @@ static void load_palette(const unsigned char *p) {
 
 static void oam_clear_all(void) {
     unsigned char i = 0;
-    do {
-        oam_buf[i] = 0xFF;
-        i += 4;
-    } while (i != 0);
+    do { oam_buf[i] = 0xFF; i += 4; } while (i != 0);
     oam_idx = 0;
 }
 
@@ -648,16 +662,17 @@ static void oam_spr(unsigned char x, unsigned char y, unsigned char tile, unsign
 static void draw_meta(unsigned char x, unsigned char y, unsigned char base_tile,
                       unsigned char w, unsigned char h, unsigned char pal,
                       unsigned char flip_h, unsigned char clip_y) {
-    unsigned char r, c;
+    unsigned char r, c, row_t = base_tile;
     unsigned char attr = (pal & 3) | (flip_h ? OAM_FLIP_H : 0);
     for (r = 0; r < h; r++) {
         unsigned char sy = (unsigned char)(y + (r << 3));
-        if (sy >= clip_y) continue;
-        for (c = 0; c < w; c++) {
-            unsigned char sc = flip_h ? (unsigned char)(w - 1 - c) : c;
-            unsigned char sx = (unsigned char)(x + (c << 3));
-            oam_spr(sx, sy, (unsigned char)(base_tile + r * w + sc), attr);
+        if (sy < clip_y) {
+            for (c = 0; c < w; c++) {
+                unsigned char sc = flip_h ? (unsigned char)(w - 1 - c) : c;
+                oam_spr((unsigned char)(x + (c << 3)), sy, (unsigned char)(row_t + sc), attr);
+            }
         }
+        row_t = (unsigned char)(row_t + w);
     }
 }
 
@@ -666,8 +681,24 @@ static void draw_squatch_meta(unsigned char x, unsigned char y, unsigned char ba
     draw_meta(x, y, base_tile, 3, 4, pal, flip_h, clip_y);
 }
 
-static void draw_ranger_meta(unsigned char x, unsigned char y, unsigned char clip_y) {
-    draw_meta(x, y, SPR_RANGER, 3, 3, OAM_PAL3, 0, clip_y);
+static void begin_screen(unsigned char bank, const unsigned char *nt, const unsigned char *pal) {
+    ppu_off();
+    flash_mode = FLASH_NONE;
+    vram_buf_len = 0;
+    oam_clear_all();
+    cnrom_bank(bank);
+    vram_unrle(nt);
+    load_palette(pal);
+}
+
+static void draw_gem_e4(unsigned char x, unsigned char y, unsigned char with_driver) {
+    /* Knapp's Red & White GEM e4 (32x24 across 3 packed rows + optional 'Squatch driver!) */
+    if (with_driver) {
+        draw_meta((unsigned char)(x + 8), (unsigned char)(y + 4), SPR_GEM_SQ, 2, 1, OAM_PAL1, 0, 184);
+    }
+    draw_meta(x, y, SPR_GEM_R0, 4, 1, OAM_PAL3, 0, 184);
+    draw_meta(x, (unsigned char)(y + 8), SPR_GEM_R1, 4, 1, OAM_PAL3, 0, 184);
+    draw_meta(x, (unsigned char)(y + 16), SPR_GEM_R2, 4, 1, OAM_PAL3, 0, 184);
 }
 
 static void draw_zapper_hitbox(unsigned char x, unsigned char y, unsigned char w_tiles, unsigned char h_tiles) {
@@ -687,15 +718,27 @@ static unsigned char zapper_test_box(unsigned char x, unsigned char y, unsigned 
     return zapper_poll_target_frame();
 }
 
+static unsigned char zapper_begin_shot(void) {
+    oam_clear_all();
+    flash_mode = FLASH_BLACK;
+    wait_vblank();
+    return zapper_poll_black_frame();
+}
+
+static void flash_restore(void) {
+    flash_mode = FLASH_NONE;
+    pal_dirty = 1;
+}
+
 static void draw_score_popup(unsigned char x, unsigned char y, unsigned char code) {
     static const unsigned char pop_tbl[7][4] = {
-        { SPR_DIG_5,     SPR_DIG_0, SPR_DIG_0, 0         }, /* POP_500 */
-        { SPR_DIG_8,     SPR_DIG_0, SPR_DIG_0, 0         }, /* POP_800 */
-        { SPR_DIG_1,     SPR_DIG_0, SPR_DIG_0, SPR_DIG_0 }, /* POP_1000 */
-        { SPR_DIG_1,     SPR_DIG_5, SPR_DIG_0, SPR_DIG_0 }, /* POP_1500 */
-        { SPR_DIG_2,     SPR_DIG_0, SPR_DIG_0, SPR_DIG_0 }, /* POP_2000 */
-        { SPR_DIG_2,     SPR_DIG_0, SPR_DIG_0, 0         }, /* POP_200 */
-        { SPR_DIG_MINUS, SPR_DIG_5, SPR_DIG_0, SPR_DIG_0 }, /* POP_NEG500 */
+        { SPR_DIG_5,     SPR_DIG_0, SPR_DIG_0, 0         },
+        { SPR_DIG_8,     SPR_DIG_0, SPR_DIG_0, 0         },
+        { SPR_DIG_1,     SPR_DIG_0, SPR_DIG_0, SPR_DIG_0 },
+        { SPR_DIG_1,     SPR_DIG_5, SPR_DIG_0, SPR_DIG_0 },
+        { SPR_DIG_2,     SPR_DIG_0, SPR_DIG_0, SPR_DIG_0 },
+        { SPR_DIG_2,     SPR_DIG_0, SPR_DIG_0, 0         },
+        { SPR_DIG_MINUS, SPR_DIG_5, SPR_DIG_0, SPR_DIG_0 },
     };
     unsigned char i;
     unsigned char pal = (code == POP_NEG500) ? OAM_PAL3 : OAM_PAL0;
@@ -706,12 +749,7 @@ static void draw_score_popup(unsigned char x, unsigned char y, unsigned char cod
 }
 
 static void draw_crosshair_if_gamepad(void) {
-    if (ctrl_mode == 1) {
-        oam_spr(cross_x, cross_y, SPR_CROSS, OAM_PAL0);
-        oam_spr((unsigned char)(cross_x + 8), cross_y, SPR_CROSS + 1, OAM_PAL0);
-        oam_spr(cross_x, (unsigned char)(cross_y + 8), SPR_CROSS + 2, OAM_PAL0);
-        oam_spr((unsigned char)(cross_x + 8), (unsigned char)(cross_y + 8), SPR_CROSS + 3, OAM_PAL0);
-    }
+    if (ctrl_mode == 1) draw_meta(cross_x, cross_y, SPR_CROSS, 2, 2, OAM_PAL0, 0, 200);
 }
 
 static void update_gamepad_crosshair(void) {
@@ -724,7 +762,7 @@ static void update_gamepad_crosshair(void) {
 }
 
 /* ============================================================================
- * HUD Updates (via VBlank VRAM Queue — zero flicker!)
+ * HUD Updates
  * ============================================================================ */
 
 static void hud_update_shots(void) {
@@ -737,9 +775,7 @@ static void hud_update_shots(void) {
 static void hud_update_score(void) {
     unsigned char i;
     vq_begin(0x2000 + (26u << 5) + 24, 6);
-    for (i = 0; i < 6; i++) {
-        vram_buf[vram_buf_len++] = (unsigned char)(0x10 + score_d[i]);
-    }
+    for (i = 0; i < 6; i++) vram_buf[vram_buf_len++] = (unsigned char)(0x10 + score_d[i]);
 }
 
 static void hud_update_hits(unsigned char blink_active) {
@@ -752,32 +788,42 @@ static void hud_update_hits(unsigned char blink_active) {
         unsigned char t = T_BLACK;
         if (i < round_targets) {
             t = T_SQ_MISS;
-            if (hits_arr[i] == 1) {
-                t = T_SQ_HIT;
-            } else if (blink_active && i >= base_slot && i < base_slot + active_cnt) {
+            if (hits_arr[i] == 1) t = T_SQ_HIT;
+            else if (blink_active && i >= base_slot && i < base_slot + active_cnt)
                 t = (nmi_count & 0x08) ? T_BLACK : T_SQ_MISS;
-            }
         }
         vram_buf[vram_buf_len++] = t;
+    }
+}
+
+static void hud_update_bonus_bar(void) {
+    unsigned char t10 = 0, t1 = bonus_sec;
+    unsigned char s10 = 0, s1 = bonus_saved;
+    while (t1 >= 10) { t1 -= 10; t10++; }
+    while (s1 >= 10) { s1 -= 10; s10++; }
+    vq_begin(0x2000 + (26u << 5) + 2, 3);
+    vram_buf[vram_buf_len++] = (unsigned char)(0x10 + t10);
+    vram_buf[vram_buf_len++] = (unsigned char)(0x10 + t1);
+    vram_buf[vram_buf_len++] = (unsigned char)(0x20 + ('S' - 'A'));
+    vq_begin(0x2000 + (26u << 5) + 13, 2);
+    vram_buf[vram_buf_len++] = (unsigned char)(0x10 + s10);
+    vram_buf[vram_buf_len++] = (unsigned char)(0x10 + s1);
+    if (bonus_id != BONUS_BERRY) {
+        vq_put_tile(20, 26, (unsigned char)(0x10 + ((bonus_missed < 10) ? bonus_missed : 9)));
     }
 }
 
 static void hud_update_boss_bars(void) {
     unsigned char i;
     vq_begin(0x2000 + (26u << 5) + 2, 3);
-    for (i = 0; i < 3; i++) {
-        vram_buf[vram_buf_len++] = (i < player_hearts) ? T_HEART_FULL : T_HEART_EMP;
-    }
+    for (i = 0; i < 3; i++) vram_buf[vram_buf_len++] = (i < player_hearts) ? T_HEART_FULL : T_HEART_EMP;
     vq_begin(0x2000 + (26u << 5) + 12, 10);
-    for (i = 0; i < 10; i++) {
-        vram_buf[vram_buf_len++] = (i < boss_hp) ? T_HP_FULL : T_HP_EMP;
-    }
+    for (i = 0; i < 10; i++) vram_buf[vram_buf_len++] = (i < boss_hp) ? T_HP_FULL : T_HP_EMP;
 }
 
 static void hud_write_round_off(void) {
     char rbuf[5];
-    unsigned char tens = 0, ones = round_num;
-    unsigned char i;
+    unsigned char tens = 0, ones = round_num, i;
     while (ones >= 10) { ones -= 10; tens++; }
     rbuf[0] = (game_mode == MODE_STORY) ? 'S' : 'R';
     rbuf[1] = '=';
@@ -788,13 +834,8 @@ static void hud_write_round_off(void) {
     ppu_write_text_off(8, 24, loc_names[cur_loc]);
 
     ppu_set_addr(0x2000 + (27u << 5) + 12);
-    for (i = 0; i < 10; i++) {
-        *(volatile unsigned char *)0x2007 = (i < round_quota) ? T_PASSBAR : T_BLACK;
-    }
-    ppu_set_addr(0x2000 + (26u << 5) + 24);
-    for (i = 0; i < 6; i++) {
-        *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + score_d[i]);
-    }
+    for (i = 0; i < 10; i++) *(volatile unsigned char *)0x2007 = (i < round_quota) ? T_PASSBAR : T_BLACK;
+    ppu_write_score_off(24, 26, score_d);
     ppu_set_addr(0x2000 + (26u << 5) + 12);
     for (i = 0; i < 10; i++) {
         unsigned char t = T_BLACK;
@@ -804,70 +845,39 @@ static void hud_write_round_off(void) {
 }
 
 /* ============================================================================
- * Input Polling (Controller 1 + Real Zapper Port 2 Trigger Edge + Debounce)
+ * Input & Zapper Menu Polling
  * ============================================================================ */
 
 static unsigned char poll_inputs(void) {
-    unsigned char zap_now;
-    unsigned char zap_edge = 0;
-
+    unsigned char zap_now, zap_edge = 0;
     pad_prev = pad_curr;
     pad_curr = pad_read();
     pad_new = (unsigned char)(pad_curr & (unsigned char)(~pad_prev));
-
     rng_seed ^= ((unsigned int)nmi_count << 8) ^ pad_curr;
-
+    rand8();
     zap_now = zapper_trigger_raw();
-    if (zap_debounce > 0) {
-        zap_debounce--;
-    } else if (zap_now && !zap_prev) {
-        zap_edge = 1;
-        zap_debounce = 10;
-    }
+    if (zap_debounce > 0) zap_debounce--;
+    else if (zap_now && !zap_prev) { zap_edge = 1; zap_debounce = 10; }
     zap_prev = zap_now;
     return zap_edge;
 }
 
 static unsigned char zapper_check_menu_rows(const unsigned char *row_y, unsigned char count) {
-    unsigned char i;
-    unsigned char cheat;
-    unsigned char matched = 0xFF;
-
+    unsigned char i, matched = 0xFF;
     sfx_play(SFX_SHOT);
-
-    oam_clear_all();
-    flash_mode = FLASH_BLACK;
-    wait_vblank();
-    cheat = zapper_poll_black_frame();
-
-    if (!cheat) {
+    if (!zapper_begin_shot()) {
         for (i = 0; i < count; i++) {
-            unsigned char c;
-            oam_clear_all();
-            for (c = 0; c < 8; c++) {
-                oam_spr((unsigned char)(56 + (c << 4)), row_y[i], SPR_WHITE, OAM_PAL0);
-                oam_spr((unsigned char)(64 + (c << 4)), row_y[i], SPR_WHITE, OAM_PAL0);
-                oam_spr((unsigned char)(56 + (c << 4)), (unsigned char)(row_y[i] + 8), SPR_WHITE, OAM_PAL0);
-                oam_spr((unsigned char)(64 + (c << 4)), (unsigned char)(row_y[i] + 8), SPR_WHITE, OAM_PAL0);
-            }
-            flash_mode = FLASH_TARGET;
-            wait_vblank();
-            if (zapper_poll_target_frame()) {
-                matched = i;
-                break;
-            }
+            if (zapper_test_box(56, row_y[i], 16, 2)) { matched = i; break; }
         }
     }
-
     oam_clear_all();
-    flash_mode = FLASH_NONE;
-    pal_dirty = 1;
+    flash_restore();
     wait_vblank();
     return matched;
 }
 
 /* ============================================================================
- * Ambient Location Sprites
+ * Ambient Sprites & Hold Helper
  * ============================================================================ */
 
 static void draw_ambient_sprites(void) {
@@ -877,30 +887,37 @@ static void draw_ambient_sprites(void) {
         oam_spr(155, 142, (unsigned char)(SPR_FLAME0 + (f ^ 1)), OAM_PAL3);
         oam_spr(161, 145, (unsigned char)(SPR_FLAME0 + f), OAM_PAL3);
     } else if (cur_loc == LOC_RAMONA) {
-        unsigned char y1 = (unsigned char)(40 + ((nmi_count * 2) & 0x5F));
-        unsigned char y2 = (unsigned char)(48 + (((nmi_count * 2) + 48) & 0x5F));
-        oam_spr(116, y1, (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
-        oam_spr(134, y2, (unsigned char)(SPR_GLINT0 + (f ^ 1)), OAM_PAL0);
+        oam_spr(116, (unsigned char)(40 + ((nmi_count * 2) & 0x5F)), (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
+        oam_spr(134, (unsigned char)(48 + (((nmi_count * 2) + 48) & 0x5F)), (unsigned char)(SPR_GLINT0 + (f ^ 1)), OAM_PAL0);
     } else if (cur_loc == LOC_TRILLIUM) {
-        if ((nmi_count & 0x20) == 0) {
-            oam_spr(92, 124, (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
-        } else {
-            oam_spr(164, 132, (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
-        }
+        oam_spr((nmi_count & 0x20) ? 164 : 92, (nmi_count & 0x20) ? 132 : 124, (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
     } else if (cur_loc == LOC_TIMBERLINE) {
-        unsigned char sx = (unsigned char)(32 + ((nmi_count >> 1) & 0x7F));
-        unsigned char sy = (unsigned char)(48 + ((nmi_count) & 0x3F));
-        oam_spr(sx, sy, (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
+        oam_spr((unsigned char)(32 + ((nmi_count >> 1) & 0x7F)), (unsigned char)(48 + (nmi_count & 0x3F)), (unsigned char)(SPR_GLINT0 + f), OAM_PAL0);
     }
 }
 
 static void draw_blizzard_ambient(void) {
-    unsigned char f = (nmi_count >> 2) & 1;
     unsigned char i;
+    unsigned char bx = (unsigned char)(nmi_count + (nmi_count << 1));
+    unsigned char by = (unsigned char)(nmi_count << 1);
     for (i = 0; i < 4; i++) {
-        unsigned char sx = (unsigned char)((nmi_count * 3 + i * 64) & 0xFF);
-        unsigned char sy = (unsigned char)(16 + ((nmi_count * 2 + i * 37) & 0x7F));
-        oam_spr(sx, sy, (unsigned char)(SPR_GLINT0 + ((f + i) & 1)), OAM_PAL0);
+        oam_spr(bx, (unsigned char)(16 + (by & 0x7F)),
+                (unsigned char)(SPR_GLINT0 + (((nmi_count >> 2) + i) & 1)), OAM_PAL0);
+        bx = (unsigned char)(bx + 64);
+        by = (unsigned char)(by + 37);
+    }
+}
+
+/* Hold banner with optional ambient animation (0=none, 1=loc, 2=blizzard), skippable with Start/A */
+static void hold_banner(unsigned char frames, unsigned char amb) {
+    unsigned char i;
+    for (i = 0; i < frames; i++) {
+        wait_vblank();
+        poll_inputs();
+        oam_clear_all();
+        if (amb == 1) draw_ambient_sprites();
+        else if (amb == 2) draw_blizzard_ambient();
+        if (pad_new & (PAD_START | PAD_A)) break;
     }
 }
 
@@ -909,21 +926,10 @@ static void draw_blizzard_ambient(void) {
  * ============================================================================ */
 
 static void enter_title_screen(void) {
-    unsigned char i;
-    ppu_off();
-    flash_mode = FLASH_NONE;
-    vram_buf_len = 0;
-    oam_clear_all();
-    cnrom_bank(0);
-    vram_unrle(nt_title_rle);
-    load_palette(pal_title);
-
+    begin_screen(0, nt_title_rle, pal_title);
     ppu_write_text_off(7, 23, two_squatch ? "MODE: 2-'SQUATCH" : "MODE: 1-'SQUATCH");
     ppu_write_text_off(7, 25, ctrl_mode ? "CTRL: GAMEPAD" : "CTRL: ZAPPER ");
-    ppu_set_addr(0x2000 + (27u << 5) + 16);
-    for (i = 0; i < 6; i++) {
-        *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + hi_score_d[i]);
-    }
+    ppu_write_score_off(16, 27, hi_score_d);
     ppu_on();
 
     menu_cursor = 0;
@@ -935,71 +941,62 @@ static void enter_title_screen(void) {
 }
 
 static void enter_loc_select_screen(void) {
-    unsigned char ty, tx;
-    ppu_off();
-    flash_mode = FLASH_NONE;
-    vram_buf_len = 0;
-    oam_clear_all();
-    cnrom_bank(0);
-    vram_unrle(nt_title_rle);
-    load_palette(pal_title);
+    static const char * const loc_menu[10] = {
+        "1. MT. HOOD RESORT",
+        "2. TRILLIUM LAKE",
+        "3. TIMBERLINE LODGE",
+        "4. RAMONA FALLS",
+        "5. LOST LAKE CAMP",
+        "B1. PUB 26 HEIST",
+        "B2. CHARLIE'S BAR",
+        "B3. HUCKLEBERRY CLAY",
+        "BOSS: SUMMIT PEAK",
+        "BACK TO TITLE",
+    };
+    unsigned char ty, tx, i;
+    begin_screen(0, nt_title_rle, pal_title);
 
-    /* Clear rows 12..29 cleanly so all 7 stage rows sit comfortably inside CRT safe area */
-    for (ty = 12; ty < 30; ty++) {
+    /* Clear rows 6..29 cleanly so all 10 stage rows fit safely inside CRT overscan! */
+    for (ty = 6; ty < 30; ty++) {
         ppu_set_addr(0x2000 + ((unsigned int)ty << 5));
-        for (tx = 0; tx < 32; tx++) {
-            *(volatile unsigned char *)0x2007 = T_BLACK;
-        }
+        for (tx = 0; tx < 32; tx++) *(volatile unsigned char *)0x2007 = T_BLACK;
     }
-    /* Set attribute palette 3 for rows 12..29 */
-    for (ty = 3; ty < 8; ty++) {
+    /* Attr row 1: keep gold title border (BG2) on rows 4..5, crisp text (BG3) on rows 6..7! */
+    ppu_set_addr(0x23C0 + 8);
+    for (tx = 0; tx < 8; tx++) *(volatile unsigned char *)0x2007 = 0xFA;
+    for (ty = 2; ty < 8; ty++) {
         ppu_set_addr(0x23C0 + (ty << 3));
-        for (tx = 0; tx < 8; tx++) {
-            *(volatile unsigned char *)0x2007 = 0xFF;
-        }
+        for (tx = 0; tx < 8; tx++) *(volatile unsigned char *)0x2007 = 0xFF;
     }
 
-    ppu_write_text_off(7, 13, "CHOOSE MT. HOOD:");
-    ppu_write_text_off(7, 15, "1. TRILLIUM LAKE");
-    ppu_write_text_off(7, 17, "2. TIMBERLINE LODGE");
-    ppu_write_text_off(7, 19, "3. RAMONA FALLS");
-    ppu_write_text_off(7, 21, "4. LOST LAKE CAMP");
-    ppu_write_text_off(7, 23, "5. CLAY BONUS STAGE");
-    ppu_write_text_off(7, 25, "6. MT. HOOD SUMMIT");
-    ppu_write_text_off(7, 27, "BACK TO TITLE");
+    ppu_write_text_off(7, 6, "SELECT MT. HOOD:");
+    for (i = 0; i < 10; i++) {
+        ppu_write_text_off(7, (unsigned char)(8 + (i << 1)), loc_menu[i]);
+    }
     ppu_on();
 
-    menu_cursor = cur_loc;
+    menu_cursor = 0;
     game_state = ST_LOC_SELECT;
 }
 
 static void enter_story_scene(unsigned char scene_id) {
     unsigned char i;
     story_scene = scene_id;
-    ppu_off();
-    flash_mode = FLASH_NONE;
-    vram_buf_len = 0;
-    oam_clear_all();
-    cnrom_bank(0);
-    vram_unrle(nt_story_rle);
-    load_palette(pal_title);
+    begin_screen(0, nt_story_rle, pal_title);
 
     ppu_write_text_off(5, 2, story_headers[scene_id]);
     for (i = 0; i < 4; i++) {
         ppu_write_text_off(9, (unsigned char)(15 + (i << 1)), story_lines[scene_id][i]);
     }
-    if (scene_id == SCENE_VICTORY) {
+    if (scene_id == STORY_ENDING) {
         ppu_write_text_off(9, 23, "FINAL SCORE:");
-        ppu_set_addr(0x2000 + (23u << 5) + 22);
-        for (i = 0; i < 6; i++) {
-            *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + score_d[i]);
-        }
+        ppu_write_score_off(22, 23, score_d);
     }
     ppu_on();
 
-    state_timer = 24; /* Prevent accidental double-trigger skip on entry */
+    state_timer = 22;
     game_state = ST_STORY;
-    if (scene_id == SCENE_VICTORY) {
+    if (scene_id == STORY_ENDING) {
         music_play(MUS_STOP);
         sfx_play(SFX_VICTORY);
     } else {
@@ -1007,17 +1004,33 @@ static void enter_story_scene(unsigned char scene_id) {
     }
 }
 
+static void enter_getaway_cutscene(void) {
+    cur_loc = LOC_RESORT;
+    round_num = 1;
+    begin_screen(0, nt_resort_rle, pal_locations[LOC_RESORT]);
+    ppu_write_text_off(2, 24, "CUT ");
+    ppu_write_text_off(8, 24, "HOLE 18 GETAWAY!");
+    ppu_write_text_off(9, 26, "STOLEN GEM E4");
+    ppu_write_text_off(9, 27, "TRIGGER: SKIP");
+    ppu_write_score_off(24, 26, score_d);
+    ppu_on();
+
+    cut_timer = 0;
+    cut_cart_x = 84;
+    music_play(MUS_STORY);
+    game_state = ST_GETAWAY;
+}
+
 static void start_story_hunt(void) {
     unsigned char i;
     game_mode = MODE_STORY;
-    story_stage = 0;
-    cur_loc = LOC_TRILLIUM;
+    cur_loc = LOC_RESORT;
     round_num = 1;
     for (i = 0; i < 6; i++) score_d[i] = 0;
-    save_stage_score();
+    copy_score(stage_start_score_d, score_d);
     cross_x = 120;
     cross_y = 112;
-    enter_story_scene(SCENE_INTRO);
+    enter_story_scene(STORY_INTRO);
 }
 
 static void start_free_stage(unsigned char sel) {
@@ -1025,7 +1038,7 @@ static void start_free_stage(unsigned char sel) {
     music_play(MUS_STOP);
     game_mode = MODE_FREE;
     for (i = 0; i < 6; i++) score_d[i] = 0;
-    save_stage_score();
+    copy_score(stage_start_score_d, score_d);
     cross_x = 120;
     cross_y = 112;
 
@@ -1033,9 +1046,9 @@ static void start_free_stage(unsigned char sel) {
         cur_loc = sel;
         round_num = 1;
         game_state = ST_ROUND_INIT;
-    } else if (sel == 4) {
-        clay_variant = 0;
-        game_state = ST_CLAY_INIT;
+    } else if (sel < 8) {
+        bonus_id = (unsigned char)(sel - 5);
+        game_state = ST_BONUS_INIT;
     } else {
         game_state = ST_BOSS_INIT;
     }
@@ -1044,7 +1057,6 @@ static void start_free_stage(unsigned char sel) {
 static void enter_retry_screen(unsigned char target_state, const char *reason) {
     music_play(MUS_STOP);
     retry_target = target_state;
-
     ppu_off();
     flash_mode = FLASH_NONE;
     vram_buf_len = 0;
@@ -1063,46 +1075,38 @@ static void enter_retry_screen(unsigned char target_state, const char *reason) {
 }
 
 static void load_location_screen(unsigned char show_intro_banner) {
-    ppu_off();
-    flash_mode = FLASH_NONE;
-    vram_buf_len = 0;
-    oam_clear_all();
-    cnrom_bank(loc_chr_bank[cur_loc]);
-    vram_unrle(loc_nametables[cur_loc]);
-    load_palette(pal_locations[cur_loc]);
+    begin_screen(loc_chr_bank[cur_loc], loc_nametables[cur_loc], pal_locations[cur_loc]);
     hud_write_round_off();
 
     if (show_intro_banner) {
-        char buf[16];
-        unsigned char tens = 0, ones = round_num;
-        while (ones >= 10) { ones -= 10; tens++; }
         ppu_write_box_off(4, 4, 24, 8);
         if (game_mode == MODE_STORY) {
-            buf[0]='S'; buf[1]='T'; buf[2]='A'; buf[3]='G'; buf[4]='E'; buf[5]=' ';
-            buf[6]=(char)('1' + cur_loc); buf[7]='\0';
-            ppu_write_text_off(12, 5, buf);
+            ppu_write_text_off(12, 5, "STAGE ");
+            ppu_set_addr(0x2000 + (5u << 5) + 18);
+            *(volatile unsigned char *)0x2007 = (unsigned char)(0x11 + cur_loc);
         } else {
-            buf[0]='R'; buf[1]='O'; buf[2]='U'; buf[3]='N'; buf[4]='D'; buf[5]=' ';
-            buf[6]=(char)('0'+tens); buf[7]=(char)('0'+ones); buf[8]='\0';
-            ppu_write_text_off(12, 5, buf);
+            unsigned char t10 = 0, t1 = round_num;
+            while (t1 >= 10) { t1 -= 10; t10++; }
+            ppu_write_text_off(12, 5, "ROUND ");
+            ppu_set_addr(0x2000 + (5u << 5) + 18);
+            *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + t10);
+            *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + t1);
         }
         ppu_write_text_off(8, 7, loc_names[cur_loc]);
         ppu_write_text_off(9, 8, loc_subtitles[cur_loc]);
         if (round_targets == 6) {
             ppu_write_text_off(10, 10, "HIT 4 OF 6 ");
         } else {
-            buf[0]='H'; buf[1]='I'; buf[2]='T'; buf[3]=' ';
-            buf[4]=(char)('0'+round_quota); buf[5]=' '; buf[6]='O'; buf[7]='F';
-            buf[8]=' '; buf[9]='1'; buf[10]='0'; buf[11]='\0';
-            ppu_write_text_off(10, 10, buf);
+            ppu_write_text_off(10, 10, "HIT   OF 10");
+            ppu_set_addr(0x2000 + (10u << 5) + 14);
+            *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + round_quota);
         }
     }
-
     ppu_on();
 }
 
 /* ============================================================================
- * Regular Hunt: Sasquatch, Golden 'Squatch, UFO, Friendly Decoy & Stage Prop
+ * Regular Hunt: Sasquatches, Golden 'Squatch, UFO, Friendly Decoys & Props
  * ============================================================================ */
 
 static void spawn_wave(void) {
@@ -1115,30 +1119,22 @@ static void spawn_wave(void) {
     unsigned char spawn_decoy = 0;
 
     if (speed > 3) speed = 3;
-
     shots_left = 3;
     decoy_scolded = 0;
     hud_update_shots();
     flash_mode = FLASH_NONE;
 
-    for (i = 0; i < 2; i++) {
-        sq[i].state = SQ_OFF;
-        sq[i].pop_timer = 0;
-    }
+    sq[0].state = SQ_OFF; sq[0].pop_timer = 0;
+    sq[1].state = SQ_OFF; sq[1].pop_timer = 0;
 
-    /* Activate signature interactive stage prop starting Wave 1 if not yet claimed! */
     if (!prop.shot && wave_idx >= 1) {
         prop.active = 1;
         prop.x = prop_x_tbl[cur_loc];
         prop.y = prop_y_tbl[cur_loc];
-    } else {
-        prop.active = 0;
-    }
+    } else prop.active = 0;
     prop.pop_timer = 0;
 
-    /* Spawn Flying UFO bonus (~40% chance, guaranteed on wave 2 & wave 4!) */
-    ufo.active = 0;
-    ufo.pop_timer = 0;
+    ufo.active = 0; ufo.pop_timer = 0;
     if (wave_idx == 2 || wave_idx == 4 || (r & 3) == 0) {
         ufo.active = 1;
         ufo.vx = (r & 4) ? -2 : 2;
@@ -1148,14 +1144,12 @@ static void spawn_wave(void) {
         ufo.anim = 0;
     }
 
-    /* Spawn Friendly Decoy (Hiker or Black Bear) on wave 1, wave 3, or ~35% chance! */
-    decoy.active = 0;
-    decoy.pop_timer = 0;
+    decoy.active = 0; decoy.pop_timer = 0;
     if (!is_two && (wave_idx == 1 || wave_idx == 3 || ((r >> 3) & 3) == 0)) {
         spawn_decoy = 1;
         decoy.active = 1;
-        if (cur_loc == LOC_TIMBERLINE) decoy.kind = 0; /* Hiker */
-        else if (cur_loc == LOC_RAMONA) decoy.kind = 1; /* Black Bear */
+        if (cur_loc == LOC_TIMBERLINE || cur_loc == LOC_RESORT) decoy.kind = 0;
+        else if (cur_loc == LOC_RAMONA) decoy.kind = 1;
         else decoy.kind = (r & 1);
         decoy.dir = (r & 2) ? 1 : 0;
         decoy.x = decoy.dir ? 216 : 16;
@@ -1165,51 +1159,30 @@ static void spawn_wave(void) {
         decoy.timer = 170;
     }
 
-    /* Spawn Sasquatch target(s) */
     for (i = 0; i < count; i++) {
+        Squatch *s = i ? &sq[1] : &sq[0];
         unsigned char r2 = rand8();
-        unsigned char is_gold = 0;
-        sq[i].slot_idx = (unsigned char)(base_slot + i);
-
-        /* Rare Golden/Albino 'Squatch! Guaranteed by wave 4 if unseen! */
+        s->slot_idx = (unsigned char)(base_slot + i);
         if ((!golden_seen && wave_idx >= 4 && i == 0) || (r2 < 46)) {
-            is_gold = 1;
-            golden_seen = 1;
-        }
-        if (is_gold) {
-            sq[i].kind = 2;
+            s->kind = 2; golden_seen = 1;
         } else {
-            sq[i].kind = ((r2 & 3) == 0 || (cur_loc == LOC_TIMBERLINE && (r2 & 1) == 0)) ? 1 : 0;
+            s->kind = ((r2 & 3) == 0 || (cur_loc == LOC_TIMBERLINE && (r2 & 1) == 0)) ? 1 : 0;
         }
-
-        if (count == 2) {
-            sq[i].x = (i == 0) ? (unsigned char)(40 + (r2 & 0x3F)) : (unsigned char)(144 + (r2 & 0x3F));
-        } else {
-            sq[i].x = (unsigned char)(36 + (r2 % 168));
-        }
-        sq[i].y = 166;
-        sq[i].dir = (r2 & 1);
-        sq[i].vx = sq[i].dir ? (signed char)(-speed) : (signed char)speed;
-        if (sq[i].kind >= 1) {
-            sq[i].vx = (sq[i].vx > 0) ? (signed char)(sq[i].vx + 1) : (signed char)(sq[i].vx - 1);
-        }
-        sq[i].vy = -1;
-        sq[i].anim = 0;
-        sq[i].timer = (unsigned char)(210 - (round_num * 8));
-        if (sq[i].timer < 120) sq[i].timer = 120;
-
-        /* On wave 3 fake-out, let the Hiker/Bear stroll out 0.6s BEFORE Sasquatch emerges! */
-        if (spawn_decoy && wave_idx == 3 && i == 0) {
-            sq[i].state = SQ_WAIT;
-            sq[i].sub_timer = 36;
-        } else {
-            sq[i].state = SQ_EMERGE;
-            sq[i].sub_timer = 24;
-        }
-
-        if (sq[i].kind == 2) sq[i].score_code = POP_2000;
-        else if (sq[i].kind == 1) sq[i].score_code = (round_num >= 3) ? POP_1500 : POP_1000;
-        else sq[i].score_code = (round_num >= 3) ? POP_800 : POP_500;
+        if (count == 2) s->x = (i == 0) ? (unsigned char)(40 + (r2 & 0x3F)) : (unsigned char)(144 + (r2 & 0x3F));
+        else { if (r2 >= 168) r2 -= 168; s->x = (unsigned char)(36 + r2); }
+        s->y = 166;
+        s->dir = (r2 & 1);
+        s->vx = s->dir ? (signed char)(-speed) : (signed char)speed;
+        if (s->kind >= 1) s->vx = (s->vx > 0) ? (signed char)(s->vx + 1) : (signed char)(s->vx - 1);
+        s->vy = -1;
+        s->anim = 0;
+        s->timer = (unsigned char)(210 - (round_num << 3));
+        if (s->timer < 120) s->timer = 120;
+        if (spawn_decoy && wave_idx == 3 && i == 0) { s->state = SQ_WAIT; s->sub_timer = 34; }
+        else { s->state = SQ_EMERGE; s->sub_timer = 24; }
+        if (s->kind == 2) s->score_code = POP_2000;
+        else if (s->kind == 1) s->score_code = (round_num >= 3) ? POP_1500 : POP_1000;
+        else s->score_code = (round_num >= 3) ? POP_800 : POP_500;
     }
 
     sfx_play(ufo.active ? SFX_UFO : SFX_RUSTLE);
@@ -1218,191 +1191,113 @@ static void spawn_wave(void) {
 
 static void register_squatch_hit(unsigned char idx) {
     static const unsigned char pts_h[5] = { 5, 8, 10, 15, 20 };
-    sq[idx].state = SQ_HIT;
-    sq[idx].sub_timer = 22;
-    sq[idx].pop_x = sq[idx].x;
-    sq[idx].pop_y = (sq[idx].y > 24) ? (unsigned char)(sq[idx].y - 12) : 12;
-    sq[idx].pop_timer = 45;
-
-    hits_arr[sq[idx].slot_idx] = 1;
+    Squatch *s = idx ? &sq[1] : &sq[0];
+    s->state = SQ_HIT;
+    s->sub_timer = 22;
+    s->pop_x = s->x;
+    s->pop_y = (s->y > 24) ? (unsigned char)(s->y - 12) : 12;
+    s->pop_timer = 45;
+    hits_arr[s->slot_idx] = 1;
     round_hits++;
-    add_score_hundreds(pts_h[sq[idx].score_code]);
-
-    sfx_play((sq[idx].kind == 2) ? SFX_GOLD : SFX_HIT);
+    add_score_hundreds(pts_h[s->score_code]);
+    sfx_play((s->kind == 2) ? SFX_GOLD : SFX_HIT);
     hud_update_score();
     hud_update_hits(1);
 }
 
-static void register_ufo_hit(void) {
-    ufo.active = 2;
-    ufo.pop_x = ufo.x;
-    ufo.pop_y = ufo.y;
-    ufo.pop_timer = 42;
-    add_score_hundreds(15); /* +1500 */
-    sfx_play(SFX_GOLD);
-    hud_update_score();
-}
-
-static void register_prop_hit(void) {
-    prop.active = 0;
-    prop.shot = 1;
-    prop.pop_timer = 42;
-    add_score_hundreds(10); /* +1000 */
-    if (shots_left < 3) shots_left++; /* +1 shell refill! */
-    sfx_play(SFX_PROP);
-    hud_update_shots();
-    hud_update_score();
-}
-
-static void register_decoy_hit(void) {
-    decoy.active = 2;
-    decoy.pop_timer = 46;
-    decoy_scolded = 1;
-    sub_score_hundreds(5); /* -500 */
-    sfx_play(SFX_DECOY);
-    hud_update_score();
-}
-
 static unsigned char is_hittable(unsigned char i) {
-    return (sq[i].state == SQ_EMERGE || sq[i].state == SQ_ROAM ||
-            sq[i].state == SQ_LOOK || sq[i].state == SQ_ESCAPE);
+    Squatch *s = i ? &sq[1] : &sq[0];
+    return (s->state >= SQ_EMERGE && s->state <= SQ_ESCAPE);
 }
 
-static void fire_zapper_shot(void) {
-    unsigned char i;
-    unsigned char is_two = (game_mode == MODE_FREE && two_squatch);
-    unsigned char count = is_two ? 2 : 1;
-    unsigned char hit_type = 0; /* 0=miss, 1=sq, 2=ufo, 3=prop, 4=decoy */
-    unsigned char hit_idx = 0;
-    unsigned char cheat;
-
-    if (shots_left == 0) {
-        sfx_play(SFX_EMPTY);
-        return;
+static void apply_hunt_hit(unsigned char hit_type, unsigned char hit_idx) {
+    if (hit_type == 1) {
+        register_squatch_hit(hit_idx);
+    } else if (hit_type == 2) {
+        ufo.active = 2; ufo.pop_x = ufo.x; ufo.pop_y = ufo.y; ufo.pop_timer = 42;
+        add_score_hundreds(15); sfx_play(SFX_GOLD); hud_update_score();
+    } else if (hit_type == 3) {
+        prop.active = 0; prop.shot = 1; prop.pop_timer = 42;
+        add_score_hundreds(10); if (shots_left < 3) shots_left++;
+        sfx_play(SFX_PROP); hud_update_shots(); hud_update_score();
+    } else if (hit_type == 4) {
+        decoy.active = 2; decoy.pop_timer = 46; decoy_scolded = 1;
+        sub_score_hundreds(5); sfx_play(SFX_DECOY); hud_update_score();
     }
+}
 
+static void fire_hunt_shot(unsigned char is_zapper) {
+    unsigned char i;
+    unsigned char count = (game_mode == MODE_FREE && two_squatch) ? 2 : 1;
+    unsigned char hit_type = 0, hit_idx = 0;
+
+    if (shots_left == 0) { sfx_play(SFX_EMPTY); return; }
     shots_left--;
     sfx_play(SFX_SHOT);
 
-    /* Phase 1: Anti-cheat all-black frame */
-    oam_clear_all();
-    flash_mode = FLASH_BLACK;
-    wait_vblank();
-    cheat = zapper_poll_black_frame();
-
-    /* Phase 2: Sequential white hitbox frames (Sasquatches -> UFO -> Prop -> Decoy) */
-    if (!cheat) {
-        for (i = 0; i < count; i++) {
-            Squatch *s = &sq[i];
-            if (!is_hittable(i)) continue;
-            if (zapper_test_box((s->x > 4) ? (unsigned char)(s->x - 4) : 0, s->y, 4, 4)) {
-                hit_type = 1;
-                hit_idx = i;
-                break;
+    if (is_zapper) {
+        if (!zapper_begin_shot()) {
+            for (i = 0; i < count; i++) {
+                Squatch *s = i ? &sq[1] : &sq[0];
+                if (!is_hittable(i)) continue;
+                if (zapper_test_box((s->x > 4) ? (unsigned char)(s->x - 4) : 0, s->y, 4, 4)) {
+                    hit_type = 1; hit_idx = i; break;
+                }
             }
+            if (hit_type == 0 && ufo.active == 1 &&
+                zapper_test_box((ufo.x > 4) ? (unsigned char)(ufo.x - 4) : 0, (ufo.y > 4) ? (unsigned char)(ufo.y - 4) : 0, 4, 3))
+                hit_type = 2;
+            if (hit_type == 0 && prop.active == 1 &&
+                zapper_test_box((prop.x > 4) ? (unsigned char)(prop.x - 4) : 0, (prop.y > 4) ? (unsigned char)(prop.y - 4) : 0, 3, 3))
+                hit_type = 3;
+            if (hit_type == 0 && decoy.active == 1 &&
+                zapper_test_box((decoy.x > 4) ? (unsigned char)(decoy.x - 4) : 0, decoy.y, 3, 3))
+                hit_type = 4;
         }
-        if (hit_type == 0 && ufo.active == 1 &&
-            zapper_test_box((ufo.x > 4) ? (unsigned char)(ufo.x - 4) : 0,
-                            (ufo.y > 4) ? (unsigned char)(ufo.y - 4) : 0, 4, 3)) {
-            hit_type = 2;
+        flash_restore();
+        hud_update_shots();
+        apply_hunt_hit(hit_type, hit_idx);
+        wait_vblank();
+    } else {
+        unsigned char cx = (unsigned char)(cross_x + 8);
+        unsigned char cy = (unsigned char)(cross_y + 8);
+        hud_update_shots();
+        flash_mode = FLASH_BLACK;
+        wait_vblank();
+        flash_restore();
+        for (i = 0; i < count; i++) {
+            Squatch *s = i ? &sq[1] : &sq[0];
+            if (is_hittable(i) && hit_rect(cx, cy, s->x, s->y, 28, 34)) { hit_type = 1; hit_idx = i; break; }
         }
-        if (hit_type == 0 && prop.active == 1 &&
-            zapper_test_box((prop.x > 4) ? (unsigned char)(prop.x - 4) : 0,
-                            (prop.y > 4) ? (unsigned char)(prop.y - 4) : 0, 3, 3)) {
-            hit_type = 3;
-        }
-        if (hit_type == 0 && decoy.active == 1 &&
-            zapper_test_box((decoy.x > 4) ? (unsigned char)(decoy.x - 4) : 0, decoy.y, 3, 3)) {
-            hit_type = 4;
-        }
+        if (hit_type == 0 && ufo.active == 1 && hit_rect(cx, cy, ufo.x, ufo.y, 28, 20)) hit_type = 2;
+        if (hit_type == 0 && prop.active == 1 && hit_rect(cx, cy, prop.x, prop.y, 20, 20)) hit_type = 3;
+        if (hit_type == 0 && decoy.active == 1 && hit_rect(cx, cy, decoy.x, decoy.y, 26, 26)) hit_type = 4;
+        apply_hunt_hit(hit_type, hit_idx);
     }
-
-    /* Phase 3: Restore normal palette & apply hit */
-    flash_mode = FLASH_NONE;
-    pal_dirty = 1;
-    hud_update_shots();
-    if (hit_type == 1) register_squatch_hit(hit_idx);
-    else if (hit_type == 2) register_ufo_hit();
-    else if (hit_type == 3) register_prop_hit();
-    else if (hit_type == 4) register_decoy_hit();
-    wait_vblank();
 }
 
-static void fire_gamepad_shot(void) {
+static void update_squatches(void) {
     unsigned char i;
-    unsigned char is_two = (game_mode == MODE_FREE && two_squatch);
-    unsigned char count = is_two ? 2 : 1;
-    unsigned char cx = (unsigned char)(cross_x + 8);
-    unsigned char cy = (unsigned char)(cross_y + 8);
+    unsigned char count = (game_mode == MODE_FREE && two_squatch) ? 2 : 1;
+    unsigned char all_done = 1, any_escaping = 0;
 
-    if (shots_left == 0) {
-        sfx_play(SFX_EMPTY);
-        return;
-    }
-
-    shots_left--;
-    sfx_play(SFX_SHOT);
-    hud_update_shots();
-
-    flash_mode = FLASH_BLACK;
-    wait_vblank();
-    flash_mode = FLASH_NONE;
-    pal_dirty = 1;
-
-    for (i = 0; i < count; i++) {
-        if (!is_hittable(i)) continue;
-        if (cx >= (sq[i].x > 4 ? sq[i].x - 4 : 0) && cx <= sq[i].x + 28 &&
-            cy >= sq[i].y && cy <= sq[i].y + 34) {
-            register_squatch_hit(i);
-            return;
-        }
-    }
-    if (ufo.active == 1 && cx >= (ufo.x > 4 ? ufo.x - 4 : 0) && cx <= ufo.x + 28 &&
-        cy >= (ufo.y > 4 ? ufo.y - 4 : 0) && cy <= ufo.y + 20) {
-        register_ufo_hit();
-        return;
-    }
-    if (prop.active == 1 && cx >= (prop.x > 4 ? prop.x - 4 : 0) && cx <= prop.x + 20 &&
-        cy >= (prop.y > 4 ? prop.y - 4 : 0) && cy <= prop.y + 20) {
-        register_prop_hit();
-        return;
-    }
-    if (decoy.active == 1 && cx >= (decoy.x > 4 ? decoy.x - 4 : 0) && cx <= decoy.x + 26 &&
-        cy >= decoy.y && cy <= decoy.y + 26) {
-        register_decoy_hit();
-        return;
-    }
-}
-
-static void update_bonus_entities(void) {
-    /* UFO motion */
     if (ufo.active == 1) {
-        int nx = (int)ufo.x + ufo.vx;
+        unsigned char nx = (unsigned char)(ufo.x + (unsigned char)ufo.vx);
         ufo.anim++;
-        if (nx < 2 || nx > 230) {
-            ufo.active = 0;
-        } else {
-            ufo.x = (unsigned char)nx;
-            ufo.y = (unsigned char)(ufo.base_y + (((ufo.anim >> 3) & 1) ? 3 : 0));
-        }
+        if (nx < 3 || nx > 230) ufo.active = 0;
+        else { ufo.x = nx; ufo.y = (unsigned char)(ufo.base_y + (((ufo.anim >> 3) & 1) ? 3 : 0)); }
     }
     if (ufo.pop_timer > 0) {
         ufo.pop_timer--;
         if (ufo.pop_timer == 0 && ufo.active == 2) ufo.active = 0;
         if ((ufo.pop_timer & 3) == 0 && ufo.pop_y > 12) ufo.pop_y--;
     }
-
-    /* Friendly Decoy motion */
     if (decoy.active == 1) {
         decoy.anim++;
         if ((decoy.anim & 1) == 0) {
-            int nx = (int)decoy.x + decoy.vx;
-            if (nx < 8 || nx > 224) {
-                decoy.vx = (signed char)(-decoy.vx);
-                decoy.dir = (decoy.vx < 0) ? 1 : 0;
-            } else {
-                decoy.x = (unsigned char)nx;
-            }
+            unsigned char nx = (unsigned char)(decoy.x + (unsigned char)decoy.vx);
+            if (nx < 8 || nx > 224) { decoy.vx = (signed char)(-decoy.vx); decoy.dir = (decoy.vx < 0) ? 1 : 0; }
+            else decoy.x = nx;
         }
         if (decoy.timer > 0) decoy.timer--;
         else decoy.active = 0;
@@ -1411,166 +1306,106 @@ static void update_bonus_entities(void) {
         decoy.pop_timer--;
         if (decoy.pop_timer == 0 && decoy.active == 2) decoy.active = 0;
     }
-
-    /* Stage Prop pop timer */
     if (prop.pop_timer > 0) prop.pop_timer--;
-}
-
-static void update_squatches(void) {
-    unsigned char i;
-    unsigned char is_two = (game_mode == MODE_FREE && two_squatch);
-    unsigned char count = is_two ? 2 : 1;
-    unsigned char all_done = 1;
-    unsigned char any_escaping = 0;
-
-    update_bonus_entities();
 
     if (shots_left == 0) {
         for (i = 0; i < count; i++) {
-            if (sq[i].state == SQ_EMERGE || sq[i].state == SQ_ROAM ||
-                sq[i].state == SQ_LOOK || sq[i].state == SQ_WAIT) {
-                if (sq[i].state == SQ_WAIT) sq[i].y = 140;
-                sq[i].state = SQ_ESCAPE;
-                sq[i].vx = (sq[i].x < 128) ? -3 : 3;
-                sq[i].dir = (sq[i].vx < 0) ? 1 : 0;
+            Squatch *s = i ? &sq[1] : &sq[0];
+            if (s->state >= SQ_WAIT && s->state <= SQ_LOOK) {
+                if (s->state == SQ_WAIT) s->y = 140;
+                s->state = SQ_ESCAPE;
+                s->vx = (s->x < 128) ? -3 : 3;
+                s->dir = (s->vx < 0) ? 1 : 0;
             }
         }
     }
 
     for (i = 0; i < count; i++) {
-        Squatch *s = &sq[i];
+        Squatch *s = i ? &sq[1] : &sq[0];
         if (s->pop_timer > 0) {
             s->pop_timer--;
             if ((s->pop_timer & 3) == 0 && s->pop_y > 16) s->pop_y--;
         }
-
         switch (s->state) {
             case SQ_WAIT:
                 all_done = 0;
                 if (s->sub_timer > 0) s->sub_timer--;
-                else {
-                    s->state = SQ_EMERGE;
-                    s->sub_timer = 24;
-                    sfx_play(SFX_RUSTLE);
-                }
+                else { s->state = SQ_EMERGE; s->sub_timer = 24; sfx_play(SFX_RUSTLE); }
                 break;
-
             case SQ_EMERGE:
                 all_done = 0;
                 if (s->y > 134) s->y -= 2;
                 if (s->sub_timer > 0) s->sub_timer--;
-                else {
-                    s->state = SQ_ROAM;
-                    s->sub_timer = (unsigned char)(28 + (rand8() & 0x1F));
-                }
+                else { s->state = SQ_ROAM; s->sub_timer = (unsigned char)(28 + (rand8() & 0x1F)); }
                 break;
-
             case SQ_ROAM:
                 all_done = 0;
                 s->anim++;
                 if (s->timer > 0) s->timer--;
-                else {
-                    s->state = SQ_ESCAPE;
-                    s->vx = (s->x < 128) ? -3 : 3;
-                    s->dir = (s->vx < 0) ? 1 : 0;
-                    break;
-                }
+                else { s->state = SQ_ESCAPE; s->vx = (s->x < 128) ? -3 : 3; s->dir = (s->vx < 0) ? 1 : 0; break; }
                 {
-                    int nx = (int)s->x + s->vx;
+                    unsigned char nx = (unsigned char)(s->x + (unsigned char)s->vx);
                     if (nx < 20) { nx = 20; s->vx = (signed char)(-s->vx); s->dir = 0; }
-                    if (nx > 212) { nx = 212; s->vx = (signed char)(-s->vx); s->dir = 1; }
-                    s->x = (unsigned char)nx;
+                    else if (nx > 212) { nx = 212; s->vx = (signed char)(-s->vx); s->dir = 1; }
+                    s->x = nx;
                 }
                 if ((s->anim & 3) == 0) {
-                    int ny = (int)s->y + s->vy;
+                    unsigned char ny = (unsigned char)(s->y + (unsigned char)s->vy);
                     if (ny < 84) { ny = 84; s->vy = 1; }
-                    if (ny > 142) { ny = 142; s->vy = -1; }
-                    s->y = (unsigned char)ny;
+                    else if (ny > 142) { ny = 142; s->vy = -1; }
+                    s->y = ny;
                 }
-                if (s->sub_timer > 0) {
-                    s->sub_timer--;
-                } else {
+                if (s->sub_timer > 0) s->sub_timer--;
+                else {
                     unsigned char r = rand8();
-                    if ((r & 3) == 0) {
-                        s->state = SQ_LOOK;
-                        s->sub_timer = (unsigned char)(18 + (r & 0x0F));
-                    } else {
-                        if (r & 4) {
-                            s->vx = (signed char)(-s->vx);
-                            s->dir = (s->vx < 0) ? 1 : 0;
-                        }
+                    if ((r & 3) == 0) { s->state = SQ_LOOK; s->sub_timer = (unsigned char)(18 + (r & 0x0F)); }
+                    else {
+                        if (r & 4) { s->vx = (signed char)(-s->vx); s->dir = (s->vx < 0) ? 1 : 0; }
                         s->vy = (r & 8) ? -1 : 1;
                         s->sub_timer = (unsigned char)(24 + (r & 0x1F));
                     }
                 }
                 break;
-
             case SQ_LOOK:
                 all_done = 0;
                 if (s->timer > 0) s->timer--;
                 if (s->sub_timer > 0) s->sub_timer--;
-                else {
-                    s->state = SQ_ROAM;
-                    s->sub_timer = (unsigned char)(24 + (rand8() & 0x1F));
-                }
+                else { s->state = SQ_ROAM; s->sub_timer = (unsigned char)(24 + (rand8() & 0x1F)); }
                 break;
-
             case SQ_ESCAPE:
-                all_done = 0;
-                any_escaping = 1;
-                s->anim++;
+                all_done = 0; any_escaping = 1; s->anim++;
                 if (s->vx < 0) {
-                    if (s->x <= 4) {
-                        hits_arr[s->slot_idx] = 2;
-                        s->state = SQ_GONE;
-                    } else {
-                        s->x = (unsigned char)(s->x - 3);
-                    }
+                    if (s->x <= 4) { hits_arr[s->slot_idx] = 2; s->state = SQ_GONE; }
+                    else s->x = (unsigned char)(s->x - 3);
                 } else {
-                    if (s->x >= 228) {
-                        hits_arr[s->slot_idx] = 2;
-                        s->state = SQ_GONE;
-                    } else {
-                        s->x = (unsigned char)(s->x + 3);
-                    }
+                    if (s->x >= 228) { hits_arr[s->slot_idx] = 2; s->state = SQ_GONE; }
+                    else s->x = (unsigned char)(s->x + 3);
                 }
                 break;
-
             case SQ_HIT:
                 all_done = 0;
-                if (s->sub_timer > 0) s->sub_timer--;
-                else s->state = SQ_FALL;
+                if (s->sub_timer > 0) s->sub_timer--; else s->state = SQ_FALL;
                 break;
-
             case SQ_FALL:
-                all_done = 0;
-                s->anim++;
-                s->y = (unsigned char)(s->y + 3);
+                all_done = 0; s->anim++; s->y = (unsigned char)(s->y + 3);
                 if (s->y >= 170) s->state = SQ_GONE;
                 break;
-
-            default:
-                break;
+            default: break;
         }
     }
 
-    if (any_escaping) {
-        flash_mode = FLASH_SKY_WARN;
-    } else if (flash_mode == FLASH_SKY_WARN) {
-        flash_mode = FLASH_NONE;
-        pal_dirty = 1;
-    }
+    if (any_escaping) flash_mode = FLASH_SKY_WARN;
+    else if (flash_mode == FLASH_SKY_WARN) { flash_mode = FLASH_NONE; pal_dirty = 1; }
 
     if (all_done) {
         unsigned char got = 0;
-        flash_mode = FLASH_NONE;
-        pal_dirty = 1;
+        flash_mode = FLASH_NONE; pal_dirty = 1;
         for (i = 0; i < count; i++) {
-            if (hits_arr[sq[i].slot_idx] == 1) got++;
+            Squatch *s = i ? &sq[1] : &sq[0];
+            if (hits_arr[s->slot_idx] == 1) got++;
         }
         wave_result = decoy_scolded ? 2 : (got > 0 ? 1 : 0);
-        popup_y = 172;
-        state_timer = 76;
+        popup_y = 172; state_timer = 76;
         if (wave_result == 2) sfx_play(SFX_DECOY);
         else sfx_play((wave_result > 0) ? SFX_BLIP : SFX_LAUGH);
         hud_update_hits(0);
@@ -1580,327 +1415,327 @@ static void update_squatches(void) {
 
 static void draw_hunt_sprites(void) {
     unsigned char i;
-    unsigned char is_two = (game_mode == MODE_FREE && two_squatch);
-    unsigned char count = is_two ? 2 : 1;
+    unsigned char count = (game_mode == MODE_FREE && two_squatch) ? 2 : 1;
 
-    /* 1. Signature interactive stage prop */
     if (prop.active) {
         unsigned char py = prop.y;
         if (cur_loc == LOC_TRILLIUM && (nmi_count & 0x10)) py++;
         draw_meta(prop.x, py, prop_spr_tbl[cur_loc], 2, 2, prop_pal_tbl[cur_loc], 0, 184);
-        if ((nmi_count & 0x18) == 0) {
-            oam_spr((unsigned char)(prop.x + 10), (unsigned char)(py - 4), SPR_SPARKLE, OAM_PAL0);
-        }
+        if ((nmi_count & 0x18) == 0) oam_spr((unsigned char)(prop.x + 10), (unsigned char)(py - 4), SPR_SPARKLE, OAM_PAL0);
     }
     if (prop.pop_timer > 0) {
         unsigned char py = (prop.y > 16) ? (unsigned char)(prop.y - 12) : 10;
-        if (prop.pop_timer > 30) {
-            oam_spr((unsigned char)(prop.x + 4), prop.y, SPR_BURST0, OAM_PAL0);
-        }
+        if (prop.pop_timer > 30) oam_spr((unsigned char)(prop.x + 4), prop.y, SPR_BURST0, OAM_PAL0);
         draw_score_popup(prop.x, py, POP_1000);
         oam_spr((unsigned char)(prop.x + 8), (unsigned char)(py - 10), SPR_PLUS1, OAM_PAL0);
     }
-
-    /* 2. Flying UFO Bonus */
-    if (ufo.active == 1) {
-        unsigned char base = (ufo.anim & 8) ? SPR_UFO1 : SPR_UFO0;
-        draw_meta(ufo.x, ufo.y, base, 3, 2, OAM_PAL2, 0, 184);
-    }
+    if (ufo.active == 1) draw_meta(ufo.x, ufo.y, (ufo.anim & 8) ? SPR_UFO1 : SPR_UFO0, 3, 2, OAM_PAL2, 0, 184);
     if (ufo.pop_timer > 0) {
-        if (ufo.pop_timer > 28) {
-            oam_spr((unsigned char)(ufo.pop_x + 8), (unsigned char)(ufo.pop_y + 4),
-                    (ufo.pop_timer & 2) ? SPR_BURST0 : (SPR_BURST0 + 1), OAM_PAL0);
-        }
+        if (ufo.pop_timer > 28) oam_spr((unsigned char)(ufo.pop_x + 8), (unsigned char)(ufo.pop_y + 4), SPR_BURST0, OAM_PAL0);
         draw_score_popup(ufo.pop_x, ufo.pop_y, POP_1500);
     }
-
-    /* 3. Friendly Decoy (Hiker or Black Bear) */
     if (decoy.active == 1) {
-        if (decoy.kind == 0) {
-            unsigned char base = (decoy.anim & 16) ? SPR_HIKER1 : SPR_HIKER0;
-            draw_meta(decoy.x, decoy.y, base, 2, 3, OAM_PAL3, decoy.dir, 160);
-        } else {
-            unsigned char base = (decoy.anim & 8) ? SPR_BEAR1 : SPR_BEAR0;
-            draw_meta(decoy.x, decoy.y, base, 3, 2, OAM_PAL2, decoy.dir, 160);
-        }
+        if (decoy.kind == 0) draw_meta(decoy.x, decoy.y, (decoy.anim & 16) ? SPR_HIKER1 : SPR_HIKER0, 2, 3, OAM_PAL3, decoy.dir, 160);
+        else draw_meta(decoy.x, decoy.y, (decoy.anim & 8) ? SPR_BEAR1 : SPR_BEAR0, 3, 2, OAM_PAL2, decoy.dir, 160);
     }
     if (decoy.pop_timer > 0) {
-        unsigned char py = (decoy.y > 16) ? (unsigned char)(decoy.y - 12) : 12;
         oam_spr((unsigned char)(decoy.x + 6), decoy.y, SPR_CROSS_X, OAM_PAL3);
-        draw_score_popup(decoy.x, py, POP_NEG500);
+        draw_score_popup(decoy.x, (decoy.y > 16) ? (unsigned char)(decoy.y - 12) : 12, POP_NEG500);
     }
 
-    /* 4. Sasquatches (Brown / Silverback / Golden!) */
     for (i = 0; i < count; i++) {
-        Squatch *s = &sq[i];
-        unsigned char pal;
-        unsigned char base = SPR_WALK1;
-        unsigned char clip_y = 184;
-
-        if (s->pop_timer > 0) {
-            draw_score_popup(s->pop_x, s->pop_y, s->score_code);
-        }
-
+        Squatch *s = i ? &sq[1] : &sq[0];
+        unsigned char pal, base = SPR_WALK1, clip_y = 184;
+        if (s->pop_timer > 0) draw_score_popup(s->pop_x, s->pop_y, s->score_code);
         if (s->state == SQ_OFF || s->state == SQ_WAIT || s->state == SQ_GONE) continue;
 
         if (s->kind == 2) {
-            pal = (nmi_count & 4) ? OAM_PAL0 : OAM_PAL2; /* Shimmering Golden/Albino! */
-            if (s->state != SQ_FALL && (nmi_count & 8) == 0 && s->y > 8) {
+            pal = (nmi_count & 4) ? OAM_PAL0 : OAM_PAL2;
+            if (s->state != SQ_FALL && (nmi_count & 8) == 0 && s->y > 8)
                 oam_spr((unsigned char)(s->x + 18), (unsigned char)(s->y - 4), SPR_SPARKLE, OAM_PAL0);
-            }
-        } else {
-            pal = s->kind ? OAM_PAL2 : OAM_PAL1;
-        }
+        } else pal = s->kind ? OAM_PAL2 : OAM_PAL1;
 
-        if (s->state == SQ_EMERGE) {
-            base = SPR_PEEK;
-            clip_y = 160;
-        } else if (s->state == SQ_ROAM) {
-            if (s->vx >= 2 || s->vx <= -2) {
-                base = (s->anim & 4) ? SPR_SPRINT : SPR_WALK1;
-            } else {
-                base = (s->anim & 8) ? SPR_WALK1 : SPR_WALK2;
-            }
-        } else if (s->state == SQ_LOOK) {
-            base = SPR_LOOK;
-        } else if (s->state == SQ_ESCAPE) {
-            base = (s->anim & 4) ? SPR_SPRINT : SPR_WALK2;
-        } else if (s->state == SQ_HIT) {
+        if (s->state == SQ_EMERGE) { base = SPR_PEEK; clip_y = 160; }
+        else if (s->state == SQ_ROAM) base = (s->vx >= 2 || s->vx <= -2) ? ((s->anim & 4) ? SPR_SPRINT : SPR_WALK1) : ((s->anim & 8) ? SPR_WALK1 : SPR_WALK2);
+        else if (s->state == SQ_LOOK) base = SPR_LOOK;
+        else if (s->state == SQ_ESCAPE) base = (s->anim & 4) ? SPR_SPRINT : SPR_WALK2;
+        else if (s->state == SQ_HIT) {
             base = SPR_HIT;
-            if (s->y > 12) {
-                oam_spr((unsigned char)(s->x + 8), (unsigned char)(s->y - 10), SPR_ALERT, OAM_PAL3);
-            }
-            if (s->sub_timer > 12) {
-                oam_spr((unsigned char)(s->x + 8), (unsigned char)(s->y + 8),
-                        (s->sub_timer & 2) ? SPR_BURST0 : (SPR_BURST0 + 1), OAM_PAL0);
-            }
-        } else if (s->state == SQ_FALL) {
-            base = SPR_FALL;
-            clip_y = 160;
-        }
-
+            if (s->y > 12) oam_spr((unsigned char)(s->x + 8), (unsigned char)(s->y - 10), SPR_ALERT, OAM_PAL3);
+            if (s->sub_timer > 12) oam_spr((unsigned char)(s->x + 8), (unsigned char)(s->y + 8), SPR_BURST0, OAM_PAL0);
+        } else if (s->state == SQ_FALL) { base = SPR_FALL; clip_y = 160; }
         draw_squatch_meta(s->x, s->y, base, pal, s->dir, clip_y);
     }
 }
 
 /* ============================================================================
- * Clay-Shooting Bonus Stage (Flying Pinecones & UFO Saucers, No Fail State!)
+ * 3 Wii U Bonus Stages:
+ *   0 = Pub 26 Welches Patio Heist (Beer 'Squatches, Server, Pizza!)
+ *   1 = Charlie's Bar Heist (Beer 'Squatches, Charlie, Pretzels!)
+ *   2 = Huckleberry Clay Shoot (Purple Clays & Fast Golden Pie Tins!)
  * ============================================================================ */
 
-static void load_clay_screen(unsigned char show_banner) {
-    unsigned char i;
-    ppu_off();
-    flash_mode = FLASH_NONE;
-    vram_buf_len = 0;
-    oam_clear_all();
-    cnrom_bank(1);
-    vram_unrle(nt_clay_rle);
-    load_palette(pal_clay[clay_variant]);
+static void load_bonus_screen(unsigned char show_banner) {
+    static const unsigned char bonus_banks[3] = { 1, 2, 1 };
+    static const unsigned char * const bonus_nts[3] = { nt_pub26_rle, nt_charlies_rle, nt_clay_rle };
+    static const char * const bonus_titles[3] = { "PUB 26 PATIO HEIST!", "CHARLIE'S BAR HEIST!", "HUCKLEBERRY CLAYS! " };
+    static const char * const bonus_tips[3]   = { "SAVE BEER! SPARE STAFF", "SAVE BEER! SPARE HIM! ", "HIT 10+ FOR +5000!   " };
 
-    ppu_write_text_off(2, 24, "BNS ");
-    ppu_write_text_off(8, 24, clay_variant ? "NIGHT UFO SKIES " : "SUNSET PINECONES");
-    ppu_set_addr(0x2000 + (27u << 5) + 12);
-    for (i = 0; i < 10; i++) *(volatile unsigned char *)0x2007 = T_BLACK;
-    ppu_set_addr(0x2000 + (26u << 5) + 24);
-    for (i = 0; i < 6; i++) *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + score_d[i]);
-    ppu_set_addr(0x2000 + (26u << 5) + 12);
-    for (i = 0; i < 10; i++) *(volatile unsigned char *)0x2007 = (hits_arr[i] == 1) ? T_SQ_HIT : T_SQ_MISS;
+    begin_screen(bonus_banks[bonus_id], bonus_nts[bonus_id], pal_bonus[bonus_id]);
+
+    if (bonus_id == BONUS_BERRY) {
+        ppu_write_text_off(2, 24, "BNS3");
+        ppu_write_text_off(8, 24, "HUCKLEBERRY CLY ");
+        ppu_write_text_off(2, 27, "TIME");
+        ppu_write_text_off(2, 26, "20S ");
+        ppu_write_text_off(9, 26, "HIT:00 / 10  ");
+        ppu_write_text_off(9, 27, "CLAYS & PIES ");
+    }
+    ppu_write_score_off(24, 26, score_d);
 
     if (show_banner) {
         ppu_write_box_off(4, 4, 24, 8);
-        ppu_write_text_off(9, 5, "BONUS STAGE!");
-        ppu_write_text_off(7, 7, clay_variant ? "CRATER UFO ARMADA" : "PINECONE & UFO SKEET");
-        ppu_write_text_off(7, 9, "BLAST 10 FOR +5000!");
+        ppu_write_text_off(6, 5, bonus_titles[bonus_id]);
+        ppu_write_text_off(5, 7, bonus_tips[bonus_id]);
+        ppu_write_text_off(6, 9, "20 SEC - BLAST AWAY!");
     }
     ppu_on();
 }
 
-static void spawn_clay_volley(void) {
-    unsigned char i;
-    unsigned char base_slot = (unsigned char)(wave_idx << 1);
-    shots_left = 3;
-    hud_update_shots();
-
+static void spawn_bonus_target(void) {
+    unsigned char i, r = rand8();
     for (i = 0; i < 2; i++) {
-        ClayTarget *c = &clay[i];
-        unsigned char r = rand8();
-        c->active = 1;
-        c->slot_idx = (unsigned char)(base_slot + i);
-        if (clay_variant == 0) c->kind = (i == 1 && (r & 1)) ? 1 : 0;
-        else c->kind = (i == 0 || (r & 1)) ? 1 : 0;
+        BonusTarget *b = i ? &bt[1] : &bt[0];
+        BonusTarget *o = i ? &bt[0] : &bt[1];
+        if (b->active != 0) continue;
+        b->active = 1;
+        b->anim = 0;
+        b->grav_cnt = 0;
+        b->pop_timer = 0;
 
-        c->x = (i == 0) ? 10 : 220;
-        c->y = c->kind ? (unsigned char)(34 + (r & 0x2F)) : (unsigned char)(132 - (r & 0x1F));
-        c->vx = (i == 0) ? (signed char)(2 + clay_variant) : (signed char)(-2 - clay_variant);
-        c->vy = c->kind ? 0 : -3;
-        c->anim = 0;
-        c->grav_cnt = 0;
-        c->pop_timer = 0;
-    }
-    sfx_play(clay_variant ? SFX_UFO : SFX_RUSTLE);
-    game_state = ST_CLAY_PLAY;
-}
-
-static void register_clay_hit(unsigned char idx) {
-    ClayTarget *c = &clay[idx];
-    c->active = 2;
-    c->pop_x = c->x;
-    c->pop_y = c->y;
-    c->pop_timer = 32;
-    hits_arr[c->slot_idx] = 1;
-    round_hits++;
-    add_score_hundreds(c->kind ? 10 : 5);
-    sfx_play(c->kind ? SFX_GOLD : SFX_HIT);
-    hud_update_score();
-    hud_update_hits(0);
-}
-
-static void fire_clay_shot(unsigned char is_zapper) {
-    unsigned char i;
-    unsigned char hit_idx = 0xFF;
-
-    if (shots_left == 0) {
-        sfx_play(SFX_EMPTY);
+        if (bonus_id == BONUS_BERRY) {
+            b->kind = (r < 76) ? BT_CLAY_PIE : BT_CLAY_BERRY;
+            b->dir = (r & 1);
+            b->x = b->dir ? 224 : 12;
+            b->y = (unsigned char)(132 - (r & 0x1F));
+            b->vx = b->dir ? (signed char)(b->kind == BT_CLAY_PIE ? -3 : -2) : (signed char)(b->kind == BT_CLAY_PIE ? 3 : 2);
+            b->vy = -3;
+        } else {
+            /* Pub 26 & Charlie's Bar Beer Heist! (Max 1 friendly staff at a time!) */
+            if (r < 42 && !(o->active == 1 && o->kind == BT_STAFF)) {
+                /* Friendly Server / Charlie popping up behind bar! */
+                b->kind = BT_STAFF;
+                b->dir = 0;
+                b->x = (unsigned char)(44 + r + (r << 1));
+                b->y = 148;
+                b->vx = 0;
+                b->vy = -2;
+            } else if (r < 96 && r >= 42) {
+                /* Arc-tossed Pepperoni Pizza Slice (Pub 26) or Salted Pretzel (Charlie's)! */
+                b->kind = BT_SNACK;
+                b->dir = (r & 1);
+                b->x = b->dir ? 224 : 12;
+                b->y = 128;
+                b->vx = b->dir ? -2 : 2;
+                b->vy = -3;
+            } else {
+                /* Thirsty Beer-'Squatch (Brown or Golden!) sprinting across the bar! */
+                b->kind = (r > 215) ? BT_BEER_GOLD : BT_BEER_SQ;
+                b->dir = (r & 1);
+                b->x = b->dir ? 226 : 6;
+                b->y = 114;
+                b->vx = b->dir ? (signed char)(b->kind == BT_BEER_GOLD ? -3 : -2) : (signed char)(b->kind == BT_BEER_GOLD ? 3 : 2);
+                b->vy = 0;
+            }
+        }
         return;
     }
-    shots_left--;
+}
+
+static void register_bonus_hit(unsigned char idx) {
+    BonusTarget *b = idx ? &bt[1] : &bt[0];
+    b->active = 2;
+    b->pop_x = b->x;
+    b->pop_y = (b->y > 16) ? (unsigned char)(b->y - 8) : 10;
+    b->pop_timer = 26;
+
+    if (b->kind == BT_STAFF) {
+        sub_score_hundreds(5);
+        b->pop_code = POP_NEG500;
+        sfx_play(SFX_DECOY);
+    } else if (b->kind == BT_SNACK) {
+        add_score_hundreds(15);
+        b->pop_code = POP_1500;
+        sfx_play(SFX_GOLD);
+    } else if (b->kind == BT_BEER_GOLD || b->kind == BT_CLAY_PIE) {
+        add_score_hundreds(10);
+        b->pop_code = POP_1000;
+        bonus_saved++;
+        sfx_play(SFX_GOLD);
+    } else {
+        add_score_hundreds(5);
+        b->pop_code = POP_500;
+        bonus_saved++;
+        sfx_play(SFX_HIT);
+    }
+    hud_update_score();
+    hud_update_bonus_bar();
+}
+
+static void fire_bonus_shot(unsigned char is_zapper) {
+    unsigned char i, hit_idx = 0xFF;
+    if (bonus_shot_cd > 0) return;
+    bonus_shot_cd = 10;
     sfx_play(SFX_SHOT);
 
     if (is_zapper) {
-        unsigned char cheat;
-        oam_clear_all();
-        flash_mode = FLASH_BLACK;
-        wait_vblank();
-        cheat = zapper_poll_black_frame();
-        if (!cheat) {
-            for (i = 0; i < 2; i++) {
-                ClayTarget *c = &clay[i];
-                if (c->active != 1) continue;
-                if (zapper_test_box((c->x > 4) ? (unsigned char)(c->x - 4) : 0,
-                                    (c->y > 4) ? (unsigned char)(c->y - 4) : 0, 4, 3)) {
-                    hit_idx = i;
-                    break;
+        if (!zapper_begin_shot()) {
+            /* Check legit targets FIRST before friendly staff! */
+            unsigned char pass;
+            for (pass = 0; pass < 2 && hit_idx == 0xFF; pass++) {
+                for (i = 0; i < 2; i++) {
+                    BonusTarget *b = i ? &bt[1] : &bt[0];
+                    if (b->active != 1) continue;
+                    if ((pass == 0 && b->kind == BT_STAFF) || (pass == 1 && b->kind != BT_STAFF)) continue;
+                    if (zapper_test_box((b->x > 4) ? (unsigned char)(b->x - 4) : 0,
+                                        (b->y > 4) ? (unsigned char)(b->y - 4) : 0, 4, 4)) {
+                        hit_idx = i; break;
+                    }
                 }
             }
         }
-        flash_mode = FLASH_NONE;
-        pal_dirty = 1;
-        hud_update_shots();
-        if (hit_idx != 0xFF) register_clay_hit(hit_idx);
+        flash_restore();
+        if (hit_idx != 0xFF) register_bonus_hit(hit_idx);
         wait_vblank();
     } else {
         unsigned char cx = (unsigned char)(cross_x + 8);
         unsigned char cy = (unsigned char)(cross_y + 8);
-        hud_update_shots();
         flash_mode = FLASH_BLACK;
         wait_vblank();
-        flash_mode = FLASH_NONE;
-        pal_dirty = 1;
+        flash_restore();
         for (i = 0; i < 2; i++) {
-            ClayTarget *c = &clay[i];
-            if (c->active != 1) continue;
-            if (cx >= (c->x > 4 ? c->x - 4 : 0) && cx <= c->x + 28 &&
-                cy >= (c->y > 4 ? c->y - 4 : 0) && cy <= c->y + 22) {
-                register_clay_hit(i);
-                break;
+            BonusTarget *b = i ? &bt[1] : &bt[0];
+            if (b->active == 1 && hit_rect(cx, cy, b->x, b->y, 26, 30)) {
+                register_bonus_hit(i);
+                return;
             }
         }
     }
 }
 
-static void update_clay_play(void) {
+static void update_bonus_play(void) {
     unsigned char i;
-    unsigned char all_done = 1;
+    if (bonus_shot_cd > 0) bonus_shot_cd--;
+    if (hurt_flash > 0) {
+        hurt_flash--;
+        flash_mode = (hurt_flash > 0) ? FLASH_SKY_WARN : FLASH_NONE;
+        if (hurt_flash == 0) pal_dirty = 1;
+    }
 
-    for (i = 0; i < 2; i++) {
-        ClayTarget *c = &clay[i];
-        if (c->pop_timer > 0) {
-            c->pop_timer--;
-            if (c->pop_timer == 0 && c->active == 2) c->active = 0;
+    if (bonus_sub > 0) {
+        bonus_sub--;
+    } else {
+        if (bonus_sec > 0) {
+            bonus_sec--;
+            bonus_sub = 59;
+            hud_update_bonus_bar();
         }
-        if (c->active == 1) {
-            int nx = (int)c->x + c->vx;
-            int ny = (int)c->y + c->vy;
-            all_done = 0;
-            c->anim++;
-            if (c->kind == 0) {
-                c->grav_cnt++;
-                if (c->grav_cnt >= 14) {
-                    c->grav_cnt = 0;
-                    if (c->vy < 3) c->vy++;
-                }
-            } else {
-                if ((c->anim & 15) == 0) {
-                    c->vy = (c->anim & 16) ? -1 : 1;
-                }
-            }
-            if (nx < 4 || nx > 232 || ny < 12 || ny > 158) {
-                c->active = 0;
-                hits_arr[c->slot_idx] = 2;
-            } else {
-                c->x = (unsigned char)nx;
-                c->y = (unsigned char)ny;
-            }
-        } else if (c->active == 2) {
-            all_done = 0;
+        if (bonus_sec == 0) {
+            flash_restore();
+            game_state = ST_BONUS_END;
+            return;
         }
     }
 
-    if (all_done) {
-        wave_idx++;
-        if (wave_idx < 5) spawn_clay_volley();
-        else game_state = ST_CLAY_END;
+    if (bonus_spawn_cd > 0) bonus_spawn_cd--;
+    else {
+        spawn_bonus_target();
+        bonus_spawn_cd = (bonus_id == BONUS_BERRY) ? 28 : 34;
+    }
+
+    for (i = 0; i < 2; i++) {
+        BonusTarget *b = i ? &bt[1] : &bt[0];
+        if (b->pop_timer > 0) {
+            b->pop_timer--;
+            if (b->pop_timer == 0 && b->active == 2) b->active = 0;
+        }
+        if (b->active == 1) {
+            b->anim++;
+            if (b->kind == BT_STAFF) {
+                if (b->anim < 16) { if (b->y > 120) b->y -= 2; }
+                else if (b->anim > 72) { b->y += 2; if (b->y >= 152) b->active = 0; }
+            } else {
+                unsigned char nx = (unsigned char)(b->x + (unsigned char)b->vx);
+                unsigned char ny = (unsigned char)(b->y + (unsigned char)b->vy);
+                if (b->kind == BT_SNACK || b->kind == BT_CLAY_BERRY || b->kind == BT_CLAY_PIE) {
+                    b->grav_cnt++;
+                    if (b->grav_cnt >= 13) { b->grav_cnt = 0; if (b->vy < 3) b->vy++; }
+                }
+                if (nx < 4 || nx > 232 || ny < 12 || ny > 152) {
+                    if (b->kind == BT_BEER_SQ || b->kind == BT_BEER_GOLD) {
+                        bonus_missed++;
+                        hurt_flash = 10;
+                        sfx_play(SFX_LAUGH);
+                        hud_update_bonus_bar();
+                    }
+                    b->active = 0;
+                } else {
+                    b->x = nx;
+                    b->y = ny;
+                }
+            }
+        }
     }
 }
 
-static void draw_clay_sprites(void) {
+static void draw_bonus_sprites(void) {
     unsigned char i;
     for (i = 0; i < 2; i++) {
-        ClayTarget *c = &clay[i];
-        if (c->active == 1) {
-            if (c->kind == 0) {
-                draw_meta(c->x, c->y, (c->anim & 4) ? SPR_PROP_CONE1 : SPR_PROP_CONE0, 2, 2, OAM_PAL1, 0, 168);
+        BonusTarget *b = i ? &bt[1] : &bt[0];
+        if (b->active == 1) {
+            if (b->kind == BT_BEER_SQ || b->kind == BT_BEER_GOLD) {
+                unsigned char pal = (b->kind == BT_BEER_GOLD) ? ((nmi_count & 4) ? OAM_PAL0 : OAM_PAL1) : OAM_PAL1;
+                unsigned char bx = b->dir ? (unsigned char)(b->x - 6) : (unsigned char)(b->x + 22);
+                draw_squatch_meta(b->x, b->y, (b->anim & 8) ? SPR_WALK1 : SPR_WALK2, pal, b->dir, 144);
+                draw_meta(bx, (unsigned char)(b->y + 10), SPR_BEER, 1, 2, OAM_PAL0, 0, 144);
+            } else if (b->kind == BT_STAFF) {
+                draw_meta(b->x, b->y, SPR_BARTENDER, 2, 3, OAM_PAL3, 0, 144);
+            } else if (b->kind == BT_SNACK) {
+                draw_meta(b->x, b->y, (bonus_id == BONUS_PUB26) ? SPR_PIZZA : SPR_PRETZEL, 2, 2, OAM_PAL2, (b->anim & 8) ? 1 : 0, 152);
+            } else if (b->kind == BT_CLAY_BERRY) {
+                draw_meta(b->x, b->y, SPR_BERRY_CLAY, 2, 1, OAM_PAL1, (b->anim & 4) ? 1 : 0, 168);
             } else {
-                draw_meta(c->x, c->y, (c->anim & 8) ? SPR_UFO1 : SPR_UFO0, 3, 2, OAM_PAL2, 0, 168);
+                draw_meta(b->x, b->y, SPR_PIE_TIN, 2, 1, OAM_PAL2, (b->anim & 4) ? 1 : 0, 168);
             }
-        } else if (c->pop_timer > 0) {
-            if (c->pop_timer > 20) {
-                oam_spr((unsigned char)(c->pop_x + 4), c->pop_y,
-                        (c->pop_timer & 2) ? SPR_BURST0 : (SPR_BURST0 + 1), OAM_PAL0);
-            }
-            draw_score_popup(c->pop_x, c->pop_y, c->kind ? POP_1000 : POP_500);
+        } else if (b->pop_timer > 0) {
+            if (b->pop_code == POP_NEG500) oam_spr((unsigned char)(b->pop_x + 4), b->pop_y, SPR_CROSS_X, OAM_PAL3);
+            else if (b->pop_timer > 16) oam_spr((unsigned char)(b->pop_x + 4), b->pop_y, SPR_BURST0, OAM_PAL0);
+            draw_score_popup(b->pop_x, b->pop_y, b->pop_code);
         }
     }
 }
 
 /* ============================================================================
- * Mt. Hood Summit Finale: 10-Hit Alpha 'Squatch Boss Duel!
+ * Mt. Hood Summit Boss Duel (10-Hit Alpha 'Squatch + Shootable Snowballs!)
  * ============================================================================ */
 
 static const unsigned char crag_x_tbl[3] = { 28, 114, 198 };
 
 static void load_summit_screen(unsigned char show_banner) {
     unsigned char i;
-    ppu_off();
-    flash_mode = FLASH_NONE;
-    vram_buf_len = 0;
-    oam_clear_all();
-    cnrom_bank(0);
-    vram_unrle(nt_summit_rle);
-    load_palette(pal_summit);
+    begin_screen(0, nt_summit_rle, pal_summit);
 
     ppu_set_addr(0x2000 + (26u << 5) + 2);
     for (i = 0; i < 3; i++) *(volatile unsigned char *)0x2007 = (i < player_hearts) ? T_HEART_FULL : T_HEART_EMP;
     ppu_set_addr(0x2000 + (26u << 5) + 12);
     for (i = 0; i < 10; i++) *(volatile unsigned char *)0x2007 = (i < boss_hp) ? T_HP_FULL : T_HP_EMP;
-    ppu_set_addr(0x2000 + (26u << 5) + 24);
-    for (i = 0; i < 6; i++) *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + score_d[i]);
+    ppu_write_score_off(24, 26, score_d);
 
     if (show_banner) {
         ppu_write_box_off(4, 4, 24, 8);
         ppu_write_text_off(7, 5, "MT. HOOD SUMMIT!");
         ppu_write_text_off(6, 7, "ALPHA 'SQUATCH BOSS");
-        ppu_write_text_off(6, 9, "BLAST HIS SNOWBALLS!");
+        ppu_write_text_off(6, 9, "GET KNAPP'S GEM E4!");
     }
     ppu_on();
 }
@@ -1908,7 +1743,7 @@ static void load_summit_screen(unsigned char show_banner) {
 static void spawn_snowball(void) {
     unsigned char i;
     for (i = 0; i < 2; i++) {
-        Snowball *sn = &snow[i];
+        Snowball *sn = i ? &snow[1] : &snow[0];
         if (sn->active == 0) {
             unsigned char r = rand8();
             sn->active = 1;
@@ -1924,15 +1759,6 @@ static void spawn_snowball(void) {
     }
 }
 
-static void register_snowball_hit(unsigned char idx) {
-    Snowball *sn = &snow[idx];
-    sn->active = 2;
-    sn->pop_timer = 24;
-    add_score_hundreds(2);
-    sfx_play(SFX_SNOW_HIT);
-    hud_update_score();
-}
-
 static void register_boss_hit(void) {
     if (boss_hp > 0) boss_hp--;
     boss_hit_flash = 20;
@@ -1942,12 +1768,10 @@ static void register_boss_hit(void) {
     sfx_play(SFX_BOSS_HIT);
     hud_update_boss_bars();
     hud_update_score();
-
     if (boss_hp == 0) {
         boss_state = 4;
         boss_timer = 70;
-        snow[0].active = 0;
-        snow[1].active = 0;
+        snow[0].active = 0; snow[1].active = 0;
         add_score_hundreds(50);
         hud_update_score();
         music_play(MUS_STOP);
@@ -1956,71 +1780,49 @@ static void register_boss_hit(void) {
 }
 
 static void fire_boss_shot(unsigned char is_zapper) {
-    unsigned char i;
-    unsigned char hit_type = 0;
-    unsigned char hit_idx = 0;
-
+    unsigned char i, hit_type = 0, hit_idx = 0;
     if (boss_cooldown > 0) return;
     boss_cooldown = 10;
     sfx_play(SFX_SHOT);
 
     if (is_zapper) {
-        unsigned char cheat;
-        oam_clear_all();
-        flash_mode = FLASH_BLACK;
-        wait_vblank();
-        cheat = zapper_poll_black_frame();
-
-        if (!cheat) {
+        if (!zapper_begin_shot()) {
             for (i = 0; i < 2; i++) {
-                Snowball *sn = &snow[i];
+                Snowball *sn = i ? &snow[1] : &snow[0];
                 if (sn->active != 1) continue;
-                if (zapper_test_box((sn->x > 4) ? (unsigned char)(sn->x - 4) : 0,
-                                    (sn->y > 4) ? (unsigned char)(sn->y - 4) : 0, 3, 3)) {
-                    hit_type = 1;
-                    hit_idx = i;
-                    break;
+                if (zapper_test_box((sn->x > 4) ? (unsigned char)(sn->x - 4) : 0, (sn->y > 4) ? (unsigned char)(sn->y - 4) : 0, 3, 3)) {
+                    hit_type = 1; hit_idx = i; break;
                 }
             }
             if (hit_type == 0 && (boss_state == 1 || boss_state == 2) &&
-                zapper_test_box((boss_x > 4) ? (unsigned char)(boss_x - 4) : 0,
-                                (boss_y > 8) ? (unsigned char)(boss_y - 8) : 0, 4, 5)) {
+                zapper_test_box((boss_x > 4) ? (unsigned char)(boss_x - 4) : 0, (boss_y > 8) ? (unsigned char)(boss_y - 8) : 0, 4, 5))
                 hit_type = 2;
-            }
         }
-        flash_mode = FLASH_NONE;
-        pal_dirty = 1;
-        if (hit_type == 1) register_snowball_hit(hit_idx);
-        else if (hit_type == 2) register_boss_hit();
+        flash_restore();
+        if (hit_type == 1) {
+            Snowball *sn = hit_idx ? &snow[1] : &snow[0];
+            sn->active = 2; sn->pop_timer = 24;
+            add_score_hundreds(2); sfx_play(SFX_SNOW_HIT); hud_update_score();
+        } else if (hit_type == 2) register_boss_hit();
         wait_vblank();
     } else {
-        unsigned char cx = (unsigned char)(cross_x + 8);
-        unsigned char cy = (unsigned char)(cross_y + 8);
-        flash_mode = FLASH_BLACK;
-        wait_vblank();
-        flash_mode = FLASH_NONE;
-        pal_dirty = 1;
-
+        unsigned char cx = (unsigned char)(cross_x + 8), cy = (unsigned char)(cross_y + 8);
+        flash_mode = FLASH_BLACK; wait_vblank(); flash_restore();
         for (i = 0; i < 2; i++) {
-            Snowball *sn = &snow[i];
-            if (sn->active != 1) continue;
-            if (cx >= (sn->x > 6 ? sn->x - 6 : 0) && cx <= sn->x + 22 &&
-                cy >= (sn->y > 6 ? sn->y - 6 : 0) && cy <= sn->y + 22) {
-                register_snowball_hit(i);
+            Snowball *sn = i ? &snow[1] : &snow[0];
+            if (sn->active == 1 && hit_rect(cx, cy, sn->x, sn->y, 22, 22)) {
+                sn->active = 2; sn->pop_timer = 24;
+                add_score_hundreds(2); sfx_play(SFX_SNOW_HIT); hud_update_score();
                 return;
             }
         }
-        if ((boss_state == 1 || boss_state == 2) &&
-            cx >= (boss_x > 4 ? boss_x - 4 : 0) && cx <= boss_x + 28 &&
-            cy >= (boss_y > 8 ? boss_y - 8 : 0) && cy <= boss_y + 34) {
+        if ((boss_state == 1 || boss_state == 2) && hit_rect(cx, cy, boss_x, (boss_y > 8) ? (unsigned char)(boss_y - 8) : 0, 28, 42))
             register_boss_hit();
-        }
     }
 }
 
 static void update_boss_play(void) {
     unsigned char i;
-
     if (boss_cooldown > 0) boss_cooldown--;
     if (boss_hit_flash > 0) boss_hit_flash--;
     if (hurt_flash > 0) {
@@ -2030,21 +1832,15 @@ static void update_boss_play(void) {
     }
 
     for (i = 0; i < 2; i++) {
-        Snowball *sn = &snow[i];
-        if (sn->pop_timer > 0) {
-            sn->pop_timer--;
-            if (sn->pop_timer == 0 && sn->active == 2) sn->active = 0;
-        }
+        Snowball *sn = i ? &snow[1] : &snow[0];
+        if (sn->pop_timer > 0) { sn->pop_timer--; if (sn->pop_timer == 0 && sn->active == 2) sn->active = 0; }
         if (sn->active == 1) {
             sn->age++;
             if ((sn->age & 1) == 0) {
-                int nx = (int)sn->x + sn->vx;
-                if (nx >= 12 && nx <= 228) sn->x = (unsigned char)nx;
-            }
-            if (sn->age < 20) {
-                if ((sn->age & 1) == 0 && sn->y > 24) sn->y--;
-            } else if (sn->age > 34) {
-                if ((sn->age & 1) == 0 && sn->y < 146) sn->y++;
+                unsigned char nx = (unsigned char)(sn->x + (unsigned char)sn->vx);
+                if (nx >= 12 && nx <= 228) sn->x = nx;
+                if (sn->age < 20 && sn->y > 24) sn->y--;
+                else if (sn->age > 34 && sn->y < 146) sn->y++;
             }
             if (sn->age >= 88) {
                 sn->active = 0;
@@ -2052,12 +1848,7 @@ static void update_boss_play(void) {
                 hurt_flash = 16;
                 sfx_play(SFX_PLAYER_HIT);
                 hud_update_boss_bars();
-                if (player_hearts == 0) {
-                    flash_mode = FLASH_NONE;
-                    pal_dirty = 1;
-                    game_state = ST_BOSS_END;
-                    return;
-                }
+                if (player_hearts == 0) { flash_mode = FLASH_NONE; pal_dirty = 1; game_state = ST_BOSS_END; return; }
             }
         }
     }
@@ -2066,56 +1857,35 @@ static void update_boss_play(void) {
         case 0:
             if (boss_timer > 0) boss_timer--;
             else {
-                unsigned char next_c = (unsigned char)(rand8() % 3);
-                if (next_c == boss_crag) next_c = (unsigned char)((next_c + 1) % 3);
-                boss_crag = next_c;
-                boss_x = crag_x_tbl[boss_crag];
-                boss_y = 148;
-                boss_dir = (boss_x > 128) ? 1 : 0;
-                boss_vx = boss_dir ? -1 : 1;
-                boss_state = 1;
-                boss_timer = (unsigned char)(64 + (boss_hp << 2));
+                unsigned char next_c = (unsigned char)(rand8() & 3);
+                if (next_c == 3) next_c = 0;
+                if (next_c == boss_crag) { next_c++; if (next_c == 3) next_c = 0; }
+                boss_crag = next_c; boss_x = crag_x_tbl[boss_crag]; boss_y = 148;
+                boss_dir = (boss_x > 128) ? 1 : 0; boss_vx = boss_dir ? -1 : 1;
+                boss_state = 1; boss_timer = (unsigned char)(64 + (boss_hp << 2));
             }
             break;
-
         case 1:
-            if (boss_y > 106) {
-                boss_y -= 2;
-            } else {
-                int nx = (int)boss_x + boss_vx;
-                if (nx < 16 || nx > 212) {
-                    boss_vx = (signed char)(-boss_vx);
-                    boss_dir = (boss_vx < 0) ? 1 : 0;
-                } else if ((nmi_count & 1) == 0 || boss_hp <= 4) {
-                    boss_x = (unsigned char)nx;
-                }
+            if (boss_y > 106) boss_y -= 2;
+            else {
+                unsigned char nx = (unsigned char)(boss_x + (unsigned char)boss_vx);
+                if (nx < 16 || nx > 212) { boss_vx = (signed char)(-boss_vx); boss_dir = (boss_vx < 0) ? 1 : 0; }
+                else if ((nmi_count & 1) == 0 || boss_hp <= 4) boss_x = nx;
             }
             if (boss_timer > 0) {
                 boss_timer--;
-                if (boss_timer == 28 || (boss_hp <= 4 && boss_timer == 52)) {
-                    boss_state = 2;
-                    spawn_snowball();
-                }
-            } else {
-                boss_state = 0;
-                boss_timer = (unsigned char)(26 + (boss_hp << 1));
-            }
+                if (boss_timer == 28 || (boss_hp <= 4 && boss_timer == 52)) { boss_state = 2; spawn_snowball(); }
+            } else { boss_state = 0; boss_timer = (unsigned char)(26 + (boss_hp << 1)); }
             break;
-
         case 2:
             if (boss_timer > 0) boss_timer--;
             if ((boss_timer & 0x0F) == 0) boss_state = 1;
             break;
-
         case 3:
             if (boss_y < 152) boss_y += 2;
             if (boss_timer > 0) boss_timer--;
-            else {
-                boss_state = 0;
-                boss_timer = 22;
-            }
+            else { boss_state = 0; boss_timer = 22; }
             break;
-
         case 4:
             if (boss_y < 168) boss_y += 2;
             if (boss_timer > 0) boss_timer--;
@@ -2126,37 +1896,22 @@ static void update_boss_play(void) {
 
 static void draw_boss_sprites(void) {
     unsigned char i;
-
     if (boss_state != 0) {
         unsigned char pal = (boss_hit_flash & 2) ? OAM_PAL2 : OAM_PAL1;
-        unsigned char base = SPR_LOOK;
-        if (boss_state == 1) base = (nmi_count & 8) ? SPR_WALK1 : SPR_WALK2;
-        else if (boss_state == 2) base = SPR_LAUGH1;
-        else if (boss_state == 3) base = SPR_HIT;
-        else if (boss_state == 4) base = SPR_FALL;
-
-        if (boss_y >= 10 && boss_state != 4) {
+        unsigned char base = (boss_state == 1) ? ((nmi_count & 8) ? SPR_WALK1 : SPR_WALK2) :
+                             (boss_state == 2) ? SPR_LAUGH1 : (boss_state == 3) ? SPR_HIT : SPR_FALL;
+        if (boss_y >= 10 && boss_state != 4)
             draw_meta(boss_x, (unsigned char)(boss_y - 8), SPR_BOSS_CROWN, 3, 1, pal, boss_dir, 148);
-        }
         draw_squatch_meta(boss_x, boss_y, base, pal, boss_dir, 148);
-        if (boss_hit_flash > 10) {
-            oam_spr((unsigned char)(boss_x + 8), (unsigned char)(boss_y + 6), SPR_BURST0, OAM_PAL3);
-        }
+        if (boss_hit_flash > 10) oam_spr((unsigned char)(boss_x + 8), (unsigned char)(boss_y + 6), SPR_BURST0, OAM_PAL3);
     }
-
     for (i = 0; i < 2; i++) {
-        Snowball *sn = &snow[i];
+        Snowball *sn = i ? &snow[1] : &snow[0];
         if (sn->active == 1) {
-            if (sn->age < 32) {
-                oam_spr(sn->x, sn->y, SPR_SNOW_SM, OAM_PAL0);
-            } else {
-                draw_meta(sn->x, sn->y, SPR_SNOW_LG, 2, 2,
-                          (sn->age > 66 && (nmi_count & 4)) ? OAM_PAL2 : OAM_PAL0, 0, 184);
-            }
+            if (sn->age < 32) oam_spr(sn->x, sn->y, SPR_SNOW_SM, OAM_PAL0);
+            else draw_meta(sn->x, sn->y, SPR_SNOW_LG, 2, 2, (sn->age > 66 && (nmi_count & 4)) ? OAM_PAL2 : OAM_PAL0, 0, 184);
         } else if (sn->pop_timer > 0) {
-            if (sn->pop_timer > 14) {
-                oam_spr(sn->x, sn->y, SPR_BURST0, OAM_PAL0);
-            }
+            if (sn->pop_timer > 14) oam_spr(sn->x, sn->y, SPR_BURST0, OAM_PAL0);
             draw_score_popup(sn->x, sn->y, POP_200);
         }
     }
@@ -2168,7 +1923,7 @@ static void draw_boss_sprites(void) {
 
 void main(void) {
     static const unsigned char title_row_y[4] = { 152, 168, 184, 200 };
-    static const unsigned char loc_row_y[7]   = { 120, 136, 152, 168, 184, 200, 216 };
+    static const unsigned char loc_row_y[10]  = { 64, 80, 96, 112, 128, 144, 160, 176, 192, 208 };
     static const unsigned char retry_row_y[2] = { 56, 72 };
     unsigned char zap_fired;
 
@@ -2180,14 +1935,10 @@ void main(void) {
         zap_fired = poll_inputs();
 
         switch (game_state) {
-            /* ------------------------------------------------------------
-             * TITLE SCREEN
-             * ------------------------------------------------------------ */
             case ST_TITLE: {
                 unsigned char i;
-                if (title_sq_pause > 0) {
-                    title_sq_pause--;
-                } else {
+                if (title_sq_pause > 0) title_sq_pause--;
+                else {
                     if ((nmi_count & 1) == 0) {
                         if (title_sq_dir == 0) {
                             title_sq_x++;
@@ -2197,60 +1948,31 @@ void main(void) {
                             if (title_sq_x <= 36) { title_sq_dir = 0; title_sq_pause = 36; }
                         }
                     }
-                    if (title_sq_x == 116 && title_sq_pause == 0 && (nmi_count & 1) == 0) {
-                        title_sq_pause = 44;
-                    }
+                    if (title_sq_x == 116 && title_sq_pause == 0 && (nmi_count & 1) == 0) title_sq_pause = 44;
                 }
 
                 oam_clear_all();
-                draw_squatch_meta(
-                    title_sq_x, 108,
+                draw_squatch_meta(title_sq_x, 108,
                     (title_sq_pause > 0) ? SPR_LOOK : ((nmi_count & 8) ? SPR_WALK1 : SPR_WALK2),
-                    OAM_PAL1, title_sq_dir, 184
-                );
+                    OAM_PAL1, title_sq_dir, 184);
+                for (i = 0; i < 4; i++) vq_put_tile(5, (unsigned char)(19 + (i << 1)), (i == menu_cursor) ? T_CURSOR : T_BLACK);
 
-                for (i = 0; i < 4; i++) {
-                    vq_put_tile(5, (unsigned char)(19 + (i << 1)), (i == menu_cursor) ? T_CURSOR : T_BLACK);
-                }
-
-                if (pad_new & (PAD_DOWN | PAD_SELECT)) {
-                    menu_cursor = (unsigned char)((menu_cursor + 1) & 3);
-                    sfx_play(SFX_BLIP);
-                }
-                if (pad_new & PAD_UP) {
-                    menu_cursor = (unsigned char)((menu_cursor + 3) & 3);
-                    sfx_play(SFX_BLIP);
-                }
+                if (pad_new & (PAD_DOWN | PAD_SELECT)) { menu_cursor = (unsigned char)((menu_cursor + 1) & 3); sfx_play(SFX_BLIP); }
+                if (pad_new & PAD_UP) { menu_cursor = (unsigned char)((menu_cursor + 3) & 3); sfx_play(SFX_BLIP); }
                 if ((pad_new & (PAD_LEFT | PAD_RIGHT)) && menu_cursor == 2) {
-                    two_squatch ^= 1;
-                    sfx_play(SFX_BLIP);
+                    two_squatch ^= 1; sfx_play(SFX_BLIP);
                     vq_put_text(7, 23, two_squatch ? "MODE: 2-'SQUATCH" : "MODE: 1-'SQUATCH");
                 }
                 if ((pad_new & (PAD_LEFT | PAD_RIGHT)) && menu_cursor == 3) {
-                    ctrl_mode ^= 1;
-                    sfx_play(SFX_BLIP);
+                    ctrl_mode ^= 1; sfx_play(SFX_BLIP);
                     vq_put_text(7, 25, ctrl_mode ? "CTRL: GAMEPAD" : "CTRL: ZAPPER ");
                 }
 
-                if (zap_fired) {
-                    unsigned char shot_row = zapper_check_menu_rows(title_row_y, 4);
-                    if (shot_row != 0xFF) menu_cursor = shot_row;
-                    if (menu_cursor == 0) start_story_hunt();
-                    else if (menu_cursor == 1) enter_loc_select_screen();
-                    else if (menu_cursor == 2) {
-                        two_squatch ^= 1;
-                        sfx_play(SFX_BLIP);
-                        vq_put_text(7, 23, two_squatch ? "MODE: 2-'SQUATCH" : "MODE: 1-'SQUATCH");
-                    } else {
-                        ctrl_mode ^= 1;
-                        sfx_play(SFX_BLIP);
-                        vq_put_text(7, 25, ctrl_mode ? "CTRL: GAMEPAD" : "CTRL: ZAPPER ");
-                    }
-                    break;
-                }
-
-                if (pad_new & (PAD_START | PAD_A)) {
-                    sfx_play(SFX_BLIP);
+                if (zap_fired || (pad_new & (PAD_START | PAD_A))) {
+                    if (zap_fired) {
+                        unsigned char sr = zapper_check_menu_rows(title_row_y, 4);
+                        if (sr != 0xFF) menu_cursor = sr;
+                    } else sfx_play(SFX_BLIP);
                     if (menu_cursor == 0) start_story_hunt();
                     else if (menu_cursor == 1) enter_loc_select_screen();
                     else if (menu_cursor == 2) {
@@ -2264,120 +1986,126 @@ void main(void) {
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * LOCATION SELECT (4 Locations + Clay Bonus + Summit Boss!)
-             * ------------------------------------------------------------ */
             case ST_LOC_SELECT: {
                 unsigned char i;
                 oam_clear_all();
-                /* Small peeking Sasquatch above menu */
-                draw_squatch_meta(220, 64, SPR_LOOK, OAM_PAL1, 1, 96);
+                for (i = 0; i < 10; i++) vq_put_tile(5, (unsigned char)(8 + (i << 1)), (i == menu_cursor) ? T_CURSOR : T_BLACK);
 
-                for (i = 0; i < 7; i++) {
-                    vq_put_tile(5, (unsigned char)(15 + (i << 1)), (i == menu_cursor) ? T_CURSOR : T_BLACK);
-                }
+                if (pad_new & (PAD_DOWN | PAD_SELECT)) { menu_cursor = (menu_cursor >= 9) ? 0 : (unsigned char)(menu_cursor + 1); sfx_play(SFX_BLIP); }
+                if (pad_new & PAD_UP) { menu_cursor = (menu_cursor == 0) ? 9 : (unsigned char)(menu_cursor - 1); sfx_play(SFX_BLIP); }
+                if (pad_new & PAD_B) { sfx_play(SFX_BLIP); enter_title_screen(); break; }
 
-                if (pad_new & (PAD_DOWN | PAD_SELECT)) {
-                    menu_cursor = (menu_cursor >= 6) ? 0 : (unsigned char)(menu_cursor + 1);
-                    sfx_play(SFX_BLIP);
-                }
-                if (pad_new & PAD_UP) {
-                    menu_cursor = (menu_cursor == 0) ? 6 : (unsigned char)(menu_cursor - 1);
-                    sfx_play(SFX_BLIP);
-                }
-                if (pad_new & PAD_B) {
-                    sfx_play(SFX_BLIP);
-                    enter_title_screen();
-                    break;
-                }
-
-                if (zap_fired) {
-                    unsigned char shot_row = zapper_check_menu_rows(loc_row_y, 7);
-                    if (shot_row != 0xFF) menu_cursor = shot_row;
-                    if (menu_cursor < 6) start_free_stage(menu_cursor);
-                    else enter_title_screen();
-                    break;
-                }
-
-                if (pad_new & (PAD_START | PAD_A)) {
-                    sfx_play(SFX_BLIP);
-                    if (menu_cursor < 6) start_free_stage(menu_cursor);
+                if (zap_fired || (pad_new & (PAD_START | PAD_A))) {
+                    if (zap_fired) {
+                        unsigned char sr = zapper_check_menu_rows(loc_row_y, 10);
+                        if (sr != 0xFF) menu_cursor = sr;
+                    } else sfx_play(SFX_BLIP);
+                    if (menu_cursor < 9) start_free_stage(menu_cursor);
                     else enter_title_screen();
                 }
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * STORY CUTSCENE / VICTORY SCREEN (Trigger or Start advances!)
-             * ------------------------------------------------------------ */
             case ST_STORY: {
                 oam_clear_all();
-                /* Portrait inside cols 2..7, rows 15..22 -> x=28, y=136 */
-                if (story_scene == SCENE_SUMMIT) {
-                    draw_meta(28, 128, SPR_BOSS_CROWN, 3, 1, OAM_PAL2, 0, 180);
-                    draw_squatch_meta(28, 136, (nmi_count & 16) ? SPR_LAUGH1 : SPR_LAUGH2, OAM_PAL2, 0, 180);
+                /* Themed animated sprite inside left portrait box (x=24..56, y=132..172) */
+                if (story_scene == STORY_INTRO || story_scene == STORY_ENDING) {
+                    draw_gem_e4(24, (unsigned char)(140 + ((nmi_count >> 3) & 1)), (story_scene == STORY_INTRO) ? 1 : 0);
+                } else if (story_scene == STORY_PUB26 || story_scene == STORY_CHARLIES) {
+                    draw_squatch_meta(24, 136, (nmi_count & 16) ? SPR_WALK1 : SPR_WALK2, OAM_PAL1, 0, 176);
+                    draw_meta(46, 144, SPR_BEER, 1, 2, OAM_PAL0, 0, 176);
+                } else if (story_scene == STORY_BERRY) {
+                    draw_meta(28, (unsigned char)(142 + ((nmi_count >> 3) & 3)), SPR_BERRY_CLAY, 2, 1, OAM_PAL2, 0, 176);
+                    draw_meta(32, (unsigned char)(156 - ((nmi_count >> 3) & 3)), SPR_PIE_TIN, 2, 1, OAM_PAL0, 0, 176);
+                } else if (story_scene == STORY_SUMMIT) {
+                    draw_meta(28, 128, SPR_BOSS_CROWN, 3, 1, OAM_PAL2, 0, 176);
+                    draw_squatch_meta(28, 136, (nmi_count & 16) ? SPR_LAUGH1 : SPR_LAUGH2, OAM_PAL2, 0, 176);
                 } else {
-                    draw_ranger_meta(28, 140, 180);
+                    draw_squatch_meta(28, 136, SPR_LOOK, (story_scene == STORY_TIMBERLINE) ? OAM_PAL2 : OAM_PAL1, 0, 176);
                 }
-                /* Subtle UFO drifting across top sky during mystery cutscenes! */
-                if (story_scene <= SCENE_LOSTLAKE) {
-                    unsigned char ux = (unsigned char)((nmi_count) & 0xFF);
-                    if (ux > 16 && ux < 224) {
-                        draw_meta(ux, 28, (nmi_count & 8) ? SPR_UFO1 : SPR_UFO0, 3, 2, OAM_PAL2, 0, 96);
-                    }
-                } else if (story_scene == SCENE_VICTORY) {
-                    /* Celebratory sparkles over Mt. Hood! */
+                if (story_scene == STORY_ENDING) {
                     oam_spr(108, 32, (nmi_count & 8) ? SPR_SPARKLE : SPR_GLINT0, OAM_PAL0);
                     oam_spr(148, 28, (nmi_count & 8) ? SPR_GLINT0 : SPR_SPARKLE, OAM_PAL0);
                 }
 
-                if (state_timer > 0) {
-                    state_timer--;
-                } else if (zap_fired || (pad_new & (PAD_START | PAD_A))) {
+                if (state_timer > 0) state_timer--;
+                else if (zap_fired || (pad_new & (PAD_START | PAD_A))) {
+                    static const unsigned char st_next[NUM_STORIES] = {
+                        ST_GETAWAY, ST_BONUS_INIT, ST_ROUND_INIT, ST_ROUND_INIT, ST_BONUS_INIT,
+                        ST_ROUND_INIT, ST_BONUS_INIT, ST_ROUND_INIT, ST_BOSS_INIT, ST_TITLE
+                    };
+                    static const unsigned char st_arg[NUM_STORIES] = {
+                        0, BONUS_PUB26, LOC_TRILLIUM, LOC_TIMBERLINE, BONUS_CHARLIES,
+                        LOC_RAMONA, BONUS_BERRY, LOC_LOSTLAKE, 0, 0
+                    };
+                    unsigned char ns = st_next[story_scene];
                     sfx_play(SFX_BLIP);
                     music_play(MUS_STOP);
-                    if (story_scene == SCENE_INTRO) {
-                        cur_loc = LOC_TRILLIUM;
-                        round_num = 1;
-                        game_state = ST_ROUND_INIT;
-                    } else if (story_scene == SCENE_TIMBERLINE) {
-                        cur_loc = LOC_TIMBERLINE;
-                        round_num = 2;
-                        game_state = ST_ROUND_INIT;
-                    } else if (story_scene == SCENE_RAMONA) {
-                        cur_loc = LOC_RAMONA;
-                        round_num = 3;
-                        game_state = ST_ROUND_INIT;
-                    } else if (story_scene == SCENE_LOSTLAKE) {
-                        cur_loc = LOC_LOSTLAKE;
-                        round_num = 4;
-                        game_state = ST_ROUND_INIT;
-                    } else if (story_scene == SCENE_SUMMIT) {
-                        game_state = ST_BOSS_INIT;
-                    } else {
-                        enter_title_screen();
+                    if (ns == ST_GETAWAY) enter_getaway_cutscene();
+                    else if (ns == ST_TITLE) enter_title_screen();
+                    else {
+                        if (ns == ST_BONUS_INIT) bonus_id = st_arg[story_scene];
+                        else if (ns == ST_ROUND_INIT) { cur_loc = st_arg[story_scene]; round_num = (unsigned char)(cur_loc + 1); }
+                        game_state = ns;
                     }
                 }
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * REGULAR HUNT ROUND INIT
-             * ------------------------------------------------------------ */
+            /* Animated Hole 18 GEM e4 Getaway Cutscene! */
+            case ST_GETAWAY: {
+                cut_timer++;
+                oam_clear_all();
+                /* Hole 18 flagstick waving in background */
+                draw_meta(112, 112, SPR_GOLF_FLAG, 2, 2, OAM_PAL3, 0, 184);
+
+                if (cut_timer < 28) {
+                    unsigned char sx = (unsigned char)(52 + cut_timer);
+                    unsigned char sy = (cut_timer < 14) ? (unsigned char)(132 - cut_timer) : (unsigned char)(118 + (cut_timer - 14));
+                    draw_gem_e4(84, 134, 0);
+                    draw_squatch_meta(sx, sy, SPR_SPRINT, OAM_PAL1, 0, 160);
+                    if (cut_timer == 2) sfx_play(SFX_RUSTLE);
+                } else if (cut_timer < 80) {
+                    draw_gem_e4(84, (unsigned char)(134 + ((cut_timer >> 1) & 1)), 1);
+                    if (cut_timer == 28) {
+                        sfx_play(SFX_LAUGH);
+                        vq_put_text(6, 5, "NICE RIDE, KNAPPS!");
+                    }
+                } else if (cut_timer < 185) {
+                    if (cut_timer == 80) {
+                        sfx_play(SFX_PROP);
+                        vq_put_text(6, 5, "SEE YA AT PUB 26! ");
+                    }
+                    if (cut_cart_x < 236) cut_cart_x = (unsigned char)(cut_cart_x + ((cut_timer > 115) ? 3 : 2));
+                    if (cut_cart_x < 232) {
+                        draw_gem_e4(cut_cart_x, (unsigned char)(134 + ((cut_timer >> 2) & 1)), 1);
+                        if (cut_cart_x > 16) oam_spr((unsigned char)(cut_cart_x - 10), 150, (cut_timer & 4) ? SPR_GLINT0 : SPR_SPARKLE, OAM_PAL0);
+                    }
+                } else {
+                    if (cut_timer == 185) {
+                        sfx_play(SFX_CLEAR);
+                        vq_put_text(4, 5, "CHASE GEM E4 UP HWY 26!");
+                    }
+                }
+
+                if (cut_timer >= 245 || (cut_timer > 24 && (zap_fired || (pad_new & (PAD_START | PAD_A))))) {
+                    music_play(MUS_STOP);
+                    cur_loc = LOC_RESORT;
+                    round_num = 1;
+                    game_state = ST_ROUND_INIT;
+                }
+                break;
+            }
+
             case ST_ROUND_INIT: {
                 unsigned char i;
-                save_stage_score();
+                copy_score(stage_start_score_d, score_d);
                 for (i = 0; i < 10; i++) hits_arr[i] = 0;
-                round_hits = 0;
-                wave_idx = 0;
-                golden_seen = 0;
-                prop.shot = 0;
-                prop.active = 0;
+                round_hits = 0; wave_idx = 0; golden_seen = 0;
+                prop.shot = 0; prop.active = 0;
 
-                if (game_mode == MODE_STORY) {
-                    round_targets = 6;
-                    round_quota = 4;
-                } else {
+                if (game_mode == MODE_STORY) { round_targets = 6; round_quota = 4; }
+                else {
                     round_targets = 10;
                     round_quota = (unsigned char)(6 + ((round_num - 1) >> 1));
                     if (round_quota > 9) round_quota = 9;
@@ -2385,31 +2113,16 @@ void main(void) {
 
                 load_location_screen(1);
                 sfx_play(SFX_CLEAR);
-
-                for (i = 0; i < 100; i++) {
-                    wait_vblank();
-                    poll_inputs();
-                    oam_clear_all();
-                    draw_ambient_sprites();
-                    if (pad_new & (PAD_START | PAD_A)) break;
-                }
-
+                hold_banner(100, 1);
                 load_location_screen(0);
                 spawn_wave();
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * LIVE HUNTING WAVE
-             * ------------------------------------------------------------ */
             case ST_WAVE_PLAY: {
                 update_gamepad_crosshair();
-
-                if (ctrl_mode == 0 && zap_fired) {
-                    fire_zapper_shot();
-                } else if (ctrl_mode == 1 && (pad_new & (PAD_A | PAD_B))) {
-                    fire_gamepad_shot();
-                }
+                if (ctrl_mode == 0 && zap_fired) fire_hunt_shot(1);
+                else if (ctrl_mode == 1 && (pad_new & (PAD_A | PAD_B))) fire_hunt_shot(0);
 
                 update_squatches();
                 hud_update_hits(1);
@@ -2421,69 +2134,45 @@ void main(void) {
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * WAVE END POPUP (Ranger Cheer / Ranger Scold / Laughing 'Squatch)
-             * ------------------------------------------------------------ */
             case ST_WAVE_END: {
-                unsigned char is_two = (game_mode == MODE_FREE && two_squatch);
-                unsigned char max_waves = is_two ? 5 : round_targets;
-
-                if (state_timer > 54) {
-                    if (popup_y > 136) popup_y -= 2;
-                } else if (state_timer < 18) {
-                    if (popup_y < 166) popup_y += 2;
-                }
+                unsigned char max_waves = (game_mode == MODE_FREE && two_squatch) ? 5 : round_targets;
+                if (state_timer > 54) { if (popup_y > 136) popup_y -= 2; }
+                else if (state_timer < 18) { if (popup_y < 166) popup_y += 2; }
 
                 oam_clear_all();
                 draw_ambient_sprites();
-                if (wave_result == 2) {
-                    /* Ranger pops up scolding you with flashing red X! */
-                    draw_ranger_meta(116, popup_y, 160);
-                    if ((nmi_count & 4) == 0 && popup_y > 12) {
+                if (wave_result >= 1) {
+                    draw_meta(116, popup_y, SPR_RANGER, 3, 3, OAM_PAL3, 0, 160);
+                    if (wave_result == 2 && (nmi_count & 4) == 0 && popup_y > 12)
                         oam_spr(124, (unsigned char)(popup_y - 10), SPR_CROSS_X, OAM_PAL3);
-                    }
-                } else if (wave_result == 1) {
-                    draw_ranger_meta(116, popup_y, 160);
                 } else {
                     draw_squatch_meta(116, popup_y, (nmi_count & 8) ? SPR_LAUGH1 : SPR_LAUGH2, OAM_PAL1, 0, 160);
                 }
 
-                if (state_timer > 0) {
-                    state_timer--;
-                } else {
+                if (state_timer > 0) state_timer--;
+                else {
                     wave_idx++;
-                    if (wave_idx < max_waves) {
-                        spawn_wave();
-                    } else {
-                        game_state = ST_ROUND_END;
-                    }
+                    if (wave_idx < max_waves) spawn_wave();
+                    else game_state = ST_ROUND_END;
                 }
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * END OF ROUND TALLY & STORY/ARCADE PROGRESSION
-             * ------------------------------------------------------------ */
             case ST_ROUND_END: {
-                unsigned char i, k;
-                unsigned char sorted = 0;
-
+                unsigned char i, k, sorted = 0;
                 oam_clear_all();
-                for (i = 0; i < round_targets; i++) {
-                    if (hits_arr[i] == 1) sorted++;
-                }
+                for (i = 0; i < round_targets; i++) if (hits_arr[i] == 1) sorted++;
                 for (i = 0; i < round_targets; i++) {
                     hits_arr[i] = (i < sorted) ? 1 : 0;
                     hud_update_hits(0);
                     if (i < sorted) sfx_play(SFX_BLIP);
-                    for (k = 0; k < 7; k++) {
-                        wait_vblank();
-                        oam_clear_all();
-                        draw_ambient_sprites();
-                    }
+                    for (k = 0; k < 6; k++) { wait_vblank(); oam_clear_all(); draw_ambient_sprites(); }
                 }
 
                 if (round_hits >= round_quota) {
+                    static const unsigned char loc_next_story[NUM_LOCATIONS] = {
+                        STORY_PUB26, STORY_TIMBERLINE, STORY_CHARLIES, STORY_BERRY, STORY_SUMMIT
+                    };
                     ppu_off();
                     ppu_write_box_off(4, 4, 24, 8);
                     if (round_hits == round_targets) {
@@ -2492,52 +2181,32 @@ void main(void) {
                         add_score_hundreds((round_targets == 6) ? 50 : 100);
                     } else {
                         ppu_write_text_off(10, 6, "STAGE CLEAR!");
-                        ppu_write_text_off(7, 8, "ONWARD UP MT. HOOD");
+                        ppu_write_text_off(6, 8, "ONWARD UP HWY 26!");
                     }
                     hud_write_round_off();
                     ppu_on();
 
                     sfx_play((round_hits == round_targets) ? SFX_PERFECT : SFX_CLEAR);
-                    for (k = 0; k < 110; k++) {
-                        wait_vblank();
-                        poll_inputs();
-                        oam_clear_all();
-                        draw_ambient_sprites();
-                        if (pad_new & (PAD_START | PAD_A)) break;
-                    }
+                    hold_banner(110, 1);
 
                     if (game_mode == MODE_STORY) {
-                        /* Advance along the Mt. Hood Story Trail! */
-                        if (cur_loc == LOC_TRILLIUM) {
-                            enter_story_scene(SCENE_TIMBERLINE);
-                        } else if (cur_loc == LOC_TIMBERLINE) {
-                            clay_variant = 0; /* Sunset Ridge Clay Bonus! */
-                            game_state = ST_CLAY_INIT;
-                        } else if (cur_loc == LOC_RAMONA) {
-                            enter_story_scene(SCENE_LOSTLAKE);
-                        } else {
-                            clay_variant = 1; /* Night Crater Clay Bonus! */
-                            game_state = ST_CLAY_INIT;
-                        }
+                        enter_story_scene(loc_next_story[cur_loc]);
                     } else {
                         round_num++;
                         if (round_num > 99) round_num = 99;
-                        cur_loc = (unsigned char)((cur_loc + 1) & 3);
+                        cur_loc = (cur_loc >= 4) ? 0 : (unsigned char)(cur_loc + 1);
                         game_state = ST_ROUND_INIT;
                     }
                 } else {
-                    if (game_mode == MODE_STORY) {
-                        enter_retry_screen(ST_ROUND_INIT, "QUOTA MISSED!     ");
-                    } else {
+                    if (game_mode == MODE_STORY) enter_retry_screen(ST_ROUND_INIT, "QUOTA MISSED!     ");
+                    else {
                         ppu_off();
                         ppu_write_box_off(4, 4, 24, 8);
                         ppu_write_text_off(11, 6, "GAME OVER!");
                         ppu_write_text_off(8, 8, "'SQUATCH ESCAPED");
                         hud_write_round_off();
                         ppu_on();
-
                         sfx_play(SFX_GAMEOVER);
-                        popup_y = 136;
                         state_timer = 150;
                         game_state = ST_GAMEOVER;
                     }
@@ -2545,108 +2214,75 @@ void main(void) {
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * CLAY-SHOOTING BONUS STAGE (Init, Play, Summary)
-             * ------------------------------------------------------------ */
-            case ST_CLAY_INIT: {
-                unsigned char i;
-                for (i = 0; i < 10; i++) hits_arr[i] = 0;
-                round_targets = 10;
-                round_hits = 0;
-                wave_idx = 0;
+            case ST_BONUS_INIT: {
+                bonus_sub = 59; /* 20.0 seconds @ 60 Hz */
+                bonus_sec = 20;
+                bonus_saved = 0;
+                bonus_missed = 0;
+                bonus_spawn_cd = 16;
+                bonus_shot_cd = 0;
+                hurt_flash = 0;
+                bt[0].active = 0; bt[0].pop_timer = 0;
+                bt[1].active = 0; bt[1].pop_timer = 0;
 
-                load_clay_screen(1);
+                load_bonus_screen(1);
                 music_play(MUS_CLAY);
-
-                for (i = 0; i < 100; i++) {
-                    wait_vblank();
-                    poll_inputs();
-                    oam_clear_all();
-                    if (pad_new & (PAD_START | PAD_A)) break;
-                }
-
-                load_clay_screen(0);
-                spawn_clay_volley();
+                hold_banner(100, 0);
+                load_bonus_screen(0);
+                game_state = ST_BONUS_PLAY;
                 break;
             }
 
-            case ST_CLAY_PLAY: {
+            case ST_BONUS_PLAY: {
                 update_gamepad_crosshair();
-                if (ctrl_mode == 0 && zap_fired) fire_clay_shot(1);
-                else if (ctrl_mode == 1 && (pad_new & (PAD_A | PAD_B))) fire_clay_shot(0);
+                if (ctrl_mode == 0 && zap_fired) fire_bonus_shot(1);
+                else if (ctrl_mode == 1 && (pad_new & (PAD_A | PAD_B))) fire_bonus_shot(0);
 
-                update_clay_play();
+                update_bonus_play();
 
                 oam_clear_all();
-                draw_clay_sprites();
+                draw_bonus_sprites();
                 draw_crosshair_if_gamepad();
                 break;
             }
 
-            case ST_CLAY_END: {
-                unsigned char k;
+            case ST_BONUS_END: {
+                static const unsigned char bonus_next_story[3] = {
+                    STORY_TRILLIUM, STORY_RAMONA, STORY_LOSTLAKE
+                };
+                unsigned char won_bonus = (bonus_id == BONUS_BERRY) ? (bonus_saved >= 10) : (bonus_missed == 0 && bonus_saved > 0);
                 music_play(MUS_STOP);
                 ppu_off();
                 ppu_write_box_off(4, 4, 24, 8);
-                if (round_hits == 10) {
-                    ppu_write_text_off(8, 6, "PERFECT BONUS!");
+                if (won_bonus) {
+                    ppu_write_text_off(7, 6, (bonus_id == BONUS_BERRY) ? "SHARPSHOOTER!" : "PERFECT HEIST!");
                     ppu_write_text_off(9, 8, "BONUS +5000");
                     add_score_hundreds(50);
                 } else {
                     ppu_write_text_off(8, 6, "BONUS COMPLETE!");
                     ppu_write_text_off(8, 8, "GREAT SHOOTIN'!");
                 }
-                ppu_set_addr(0x2000 + (26u << 5) + 24);
-                for (k = 0; k < 6; k++) *(volatile unsigned char *)0x2007 = (unsigned char)(0x10 + score_d[k]);
+                ppu_write_score_off(24, 26, score_d);
                 ppu_on();
 
-                sfx_play((round_hits == 10) ? SFX_PERFECT : SFX_CLEAR);
-                for (k = 0; k < 110; k++) {
-                    wait_vblank();
-                    poll_inputs();
-                    oam_clear_all();
-                    if (pad_new & (PAD_START | PAD_A)) break;
-                }
+                sfx_play(won_bonus ? SFX_PERFECT : SFX_CLEAR);
+                hold_banner(110, 0);
 
-                if (game_mode == MODE_STORY) {
-                    if (clay_variant == 0) enter_story_scene(SCENE_RAMONA);
-                    else enter_story_scene(SCENE_SUMMIT);
-                } else {
-                    enter_loc_select_screen();
-                }
+                if (game_mode == MODE_STORY) enter_story_scene(bonus_next_story[bonus_id]);
+                else enter_loc_select_screen();
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * MT. HOOD SUMMIT BOSS DUEL (Init, Play, End)
-             * ------------------------------------------------------------ */
             case ST_BOSS_INIT: {
-                unsigned char i;
-                save_stage_score();
-                boss_hp = 10;
-                player_hearts = 3;
-                boss_state = 0;
-                boss_crag = 1;
-                boss_x = crag_x_tbl[1];
-                boss_y = 148;
-                boss_timer = 30;
-                boss_hit_flash = 0;
-                boss_cooldown = 0;
-                hurt_flash = 0;
-                snow[0].active = 0;
-                snow[1].active = 0;
+                copy_score(stage_start_score_d, score_d);
+                boss_hp = 10; player_hearts = 3; boss_state = 0; boss_crag = 1;
+                boss_x = crag_x_tbl[1]; boss_y = 148; boss_timer = 30;
+                boss_hit_flash = 0; boss_cooldown = 0; hurt_flash = 0;
+                snow[0].active = 0; snow[1].active = 0;
 
                 load_summit_screen(1);
                 music_play(MUS_BOSS);
-
-                for (i = 0; i < 110; i++) {
-                    wait_vblank();
-                    poll_inputs();
-                    oam_clear_all();
-                    draw_blizzard_ambient();
-                    if (pad_new & (PAD_START | PAD_A)) break;
-                }
-
+                hold_banner(110, 2);
                 load_summit_screen(0);
                 game_state = ST_BOSS_PLAY;
                 break;
@@ -2667,92 +2303,50 @@ void main(void) {
             }
 
             case ST_BOSS_END: {
-                unsigned char k;
                 music_play(MUS_STOP);
-                flash_mode = FLASH_NONE;
-                pal_dirty = 1;
-
+                flash_mode = FLASH_NONE; pal_dirty = 1;
                 if (boss_hp == 0) {
-                    if (game_mode == MODE_STORY) {
-                        enter_story_scene(SCENE_VICTORY);
-                    } else {
+                    if (game_mode == MODE_STORY) enter_story_scene(STORY_ENDING);
+                    else {
                         ppu_off();
                         ppu_write_box_off(4, 4, 24, 8);
                         ppu_write_text_off(7, 6, "ALPHA DEFEATED!");
                         ppu_write_text_off(9, 8, "BONUS +5000");
                         ppu_on();
-                        for (k = 0; k < 120; k++) {
-                            wait_vblank();
-                            poll_inputs();
-                            oam_clear_all();
-                            draw_blizzard_ambient();
-                            if (pad_new & (PAD_START | PAD_A)) break;
-                        }
+                        hold_banner(120, 2);
                         enter_loc_select_screen();
                     }
                 } else {
-                    if (game_mode == MODE_STORY) {
-                        enter_retry_screen(ST_BOSS_INIT, "SNOWED OUT!       ");
-                    } else {
-                        enter_retry_screen(ST_BOSS_INIT, "SNOWED OUT!       ");
-                    }
+                    enter_retry_screen(ST_BOSS_INIT, "SNOWED OUT!       ");
                 }
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * UNLIMITED RETRY SCREEN (Zeroes stage points, retries cleanly)
-             * ------------------------------------------------------------ */
             case ST_RETRY: {
                 unsigned char i;
                 oam_clear_all();
                 draw_squatch_meta(116, 136, (nmi_count & 8) ? SPR_LAUGH1 : SPR_LAUGH2, OAM_PAL1, 0, 160);
+                for (i = 0; i < 2; i++) vq_put_tile(6, (unsigned char)(7 + (i << 1)), (i == menu_cursor) ? T_CURSOR : T_BLACK);
 
-                for (i = 0; i < 2; i++) {
-                    vq_put_tile(6, (unsigned char)(7 + (i << 1)), (i == menu_cursor) ? T_CURSOR : T_BLACK);
-                }
-
-                if (pad_new & (PAD_UP | PAD_DOWN | PAD_SELECT)) {
-                    menu_cursor ^= 1;
-                    sfx_play(SFX_BLIP);
-                }
-
-                if (state_timer > 0) {
-                    state_timer--;
-                } else if (zap_fired) {
-                    unsigned char shot_row = zapper_check_menu_rows(retry_row_y, 2);
-                    if (shot_row != 0xFF) menu_cursor = shot_row;
-                    if (menu_cursor == 0) {
-                        restore_stage_score();
-                        game_state = retry_target;
-                    } else {
-                        enter_title_screen();
-                    }
-                } else if (pad_new & (PAD_START | PAD_A)) {
-                    sfx_play(SFX_BLIP);
-                    if (menu_cursor == 0) {
-                        restore_stage_score();
-                        game_state = retry_target;
-                    } else {
-                        enter_title_screen();
-                    }
+                if (pad_new & (PAD_UP | PAD_DOWN | PAD_SELECT)) { menu_cursor ^= 1; sfx_play(SFX_BLIP); }
+                if (state_timer > 0) state_timer--;
+                else if (zap_fired || (pad_new & (PAD_START | PAD_A))) {
+                    if (zap_fired) {
+                        unsigned char sr = zapper_check_menu_rows(retry_row_y, 2);
+                        if (sr != 0xFF) menu_cursor = sr;
+                    } else sfx_play(SFX_BLIP);
+                    if (menu_cursor == 0) { copy_score(score_d, stage_start_score_d); game_state = retry_target; }
+                    else enter_title_screen();
                 }
                 break;
             }
 
-            /* ------------------------------------------------------------
-             * GAME OVER (Free Hunt Mode)
-             * ------------------------------------------------------------ */
             case ST_GAMEOVER: {
                 oam_clear_all();
                 draw_ambient_sprites();
                 draw_squatch_meta(116, 136, (nmi_count & 8) ? SPR_LAUGH1 : SPR_LAUGH2, OAM_PAL1, 0, 160);
-
-                if (state_timer > 0) {
-                    state_timer--;
-                } else if (zap_fired || (pad_new & (PAD_START | PAD_A))) {
-                    enter_title_screen();
-                }
+                if (state_timer > 0) state_timer--;
+                else if (zap_fired || (pad_new & (PAD_START | PAD_A))) enter_title_screen();
                 break;
             }
         }
